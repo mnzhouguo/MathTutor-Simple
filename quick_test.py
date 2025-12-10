@@ -10,6 +10,8 @@ def run_test():
     try:
         from zai import ZhipuAiClient
         from config import Config
+        import os
+        import base64
         print("✅ 导入成功")
     except ImportError as e:
         print(f"❌ 导入失败: {e}")
@@ -32,7 +34,36 @@ def run_test():
         print(f"❌ 客户端创建失败: {e}")
         return False
 
-    # 4. 运行你的原始代码（简化版）
+    # 4. 准备图片（优先使用本地）
+    print("\n📸 准备图片...")
+    image_url = None
+
+    # 尝试使用本地图片
+    uploads_dir = "uploads"
+    if os.path.exists(uploads_dir):
+        image_files = [f for f in os.listdir(uploads_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
+        if image_files:
+            # 使用第一张图片
+            image_path = os.path.join(uploads_dir, image_files[0])
+            try:
+                with open(image_path, "rb") as img_file:
+                    image_base64 = base64.b64encode(img_file.read()).decode('utf-8')
+
+                # 确定MIME类型
+                ext = os.path.splitext(image_files[0])[1].lower()
+                mime_type = "image/jpeg" if ext in ['.jpg', '.jpeg'] else "image/png"
+
+                image_url = f"data:{mime_type};base64,{image_base64}"
+                print(f"📁 使用本地图片: {image_files[0]}")
+            except Exception as e:
+                print(f"❌ 本地图片处理失败: {e}")
+
+    # 如果本地图片失败，使用网络图片
+    if not image_url:
+        image_url = "https://cloudcovert-1305175928.cos.ap-guangzhou.myqcloud.com/%E5%9B%BE%E7%89%87grounding.PNG"
+        print("🌐 使用网络图片作为备选")
+
+    # 5. 运行你的原始代码（简化版）
     print("\n🌊 开始流式测试...")
     try:
         response = client.chat.completions.create(
@@ -43,7 +74,7 @@ def run_test():
                         {
                             "type": "image_url",
                             "image_url": {
-                                "url": "https://cloudcovert-1305175928.cos.ap-guangzhou.myqcloud.com/%E5%9B%BE%E7%89%87grounding.PNG"
+                                "url": image_url
                             }
                         },
                         {
@@ -154,8 +185,32 @@ if __name__ == "__main__":
 
 from zai import ZhipuAiClient
 from config import Config
+import os
+import base64
 
-# 使用你的代码
+# 准备图片URL
+image_url = None
+uploads_dir = "uploads"
+
+if os.path.exists(uploads_dir):
+    image_files = [f for f in os.listdir(uploads_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
+    if image_files:
+        # 使用本地图片
+        image_path = os.path.join(uploads_dir, image_files[0])
+        with open(image_path, "rb") as img_file:
+            image_base64 = base64.b64encode(img_file.read()).decode('utf-8')
+
+        ext = os.path.splitext(image_files[0])[1].lower()
+        mime_type = "image/jpeg" if ext in ['.jpg', '.jpeg'] else "image/png"
+        image_url = f"data:{mime_type};base64,{image_base64}"
+        print(f"使用本地图片: {image_files[0]}")
+
+# 如果没有本地图片，使用网络图片
+if not image_url:
+    image_url = "https://cloudcovert-1305175928.cos.ap-guangzhou.myqcloud.com/%E5%9B%BE%E7%89%87grounding.PNG"
+    print("使用网络图片")
+
+# 运行你的代码
 client = ZhipuAiClient(api_key=Config.ZHIPU_API_KEY)
 response = client.chat.completions.create(
     model="glm-4.6v",
@@ -165,7 +220,7 @@ response = client.chat.completions.create(
                 {
                     "type": "image_url",
                     "image_url": {
-                        "url": "https://cloudcovert-1305175928.cos.ap-guangzhou.myqcloud.com/%E5%9B%BE%E7%89%87grounding.PNG"
+                        "url": image_url
                     }
                 },
                 {
