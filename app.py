@@ -21,6 +21,13 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # 初始化智谱AI客户端（使用配置文件中的参数）
 zhipu_client = ZhipuClient()
 
+# 测试API连接
+print("正在测试智谱AI API连接...")
+if not zhipu_client.test_connection():
+    print("⚠️ 警告: 无法连接到智谱AI API，请检查网络连接和API密钥")
+else:
+    print("✅ 智谱AI API连接成功")
+
 
 @app.route('/')
 def index():

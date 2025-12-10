@@ -5,6 +5,7 @@
 
 import base64
 import json
+import time
 from openai import OpenAI
 from config import Config
 
@@ -29,7 +30,10 @@ class ZhipuClient:
 
         self.client = OpenAI(
             api_key=self.api_key,
-            base_url=self.base_url
+            base_url=self.base_url,
+            timeout=30.0,  # 30秒超时
+            max_retries=3,  # 最大重试次数
+            http_client=None  # 使用默认HTTP客户端
         )
 
     def encode_image_to_base64(self, image_path):
@@ -104,12 +108,23 @@ class ZhipuClient:
             # 使用OpenAI客户端调用API
             print(f"正在调用智谱AI API，模型: {model}")
 
-            response = self.client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens
-            )
+            # 添加重试机制
+            max_retries = 3
+            response = None
+            for attempt in range(max_retries):
+                try:
+                    response = self.client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens
+                    )
+                    break  # 成功则跳出重试循环
+                except Exception as e:
+                    if attempt == max_retries - 1:  # 最后一次重试
+                        raise e
+                    print(f"连接失败，正在重试 ({attempt + 1}/{max_retries}): {str(e)}")
+                    time.sleep(2 ** attempt)  # 指数退避
 
             # 获取响应内容
             content = response.choices[0].message.content
@@ -203,49 +218,71 @@ class ZhipuClient:
             # 使用OpenAI客户端流式调用API
             print(f"正在调用智谱AI API（流式），模型: {model}")
 
-            stream = self.client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                stream=True
-            )
+            # 添加重试机制
+            max_retries = 3
+            for attempt in range(max_retries):
+                try:
+                    stream = self.client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        stream=True
+                    )
+                    break  # 成功则跳出重试循环
+                except Exception as e:
+                    if attempt == max_retries - 1:  # 最后一次重试
+                        raise e
+                    print(f"连接失败，正在重试 ({attempt + 1}/{max_retries}): {str(e)}")
+                    time.sleep(2 ** attempt)  # 指数退避
 
             full_content = ""
             current_section = None
             buffer = ""
 
-            for chunk in stream:
-                if chunk.choices[0].delta.content:
-                    content_piece = chunk.choices[0].delta.content
-                    full_content += content_piece
-                    buffer += content_piece
+            try:
+                for chunk in stream:
+                    if chunk.choices and chunk.choices[0] and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                        content_piece = chunk.choices[0].delta.content
+                        full_content += content_piece
+                        buffer += content_piece
 
-                    # 检查是否是JSON格式
-                    if buffer.strip().startswith('{') and buffer.strip().endswith('}'):
-                        try:
-                            # 尝试解析完整的JSON
-                            parsed_data = json.loads(buffer)
+                        # 检查是否是JSON格式
+                        if buffer.strip().startswith('{') and buffer.strip().endswith('}'):
+                            try:
+                                # 尝试解析完整的JSON
+                                parsed_data = json.loads(buffer)
 
-                            # 发送完整的解析结果
+                                # 发送完整的解析结果
+                                yield {
+                                    "type": "result",
+                                    "data": parsed_data
+                                }
+
+                                # 解析完成，返回
+                                return
+
+                            except json.JSONDecodeError:
+                                # JSON不完整，继续累积
+                                pass
+                        else:
+                            # 发送实时内容片段
                             yield {
-                                "type": "result",
-                                "data": parsed_data
+                                "type": "content",
+                                "content": content_piece,
+                                "full_content": full_content
                             }
-
-                            # 解析完成，返回
-                            return
-
-                        except json.JSONDecodeError:
-                            # JSON不完整，继续累积
-                            pass
-                    else:
-                        # 发送实时内容片段
-                        yield {
-                            "type": "content",
-                            "content": content_piece,
-                            "full_content": full_content
-                        }
+            except Exception as stream_error:
+                print(f"流式数据处理异常: {str(stream_error)}")
+                # 如果有部分内容，尝试解析
+                if full_content:
+                    result = self._parse_unstructured_response(full_content)
+                    yield {
+                        "type": "result",
+                        "data": result
+                    }
+                else:
+                    raise stream_error
 
             # 如果没有解析出完整JSON，尝试构造结果
             if not buffer.strip().startswith('{'):
@@ -339,6 +376,27 @@ class ZhipuClient:
         result["tips"] = result["tips"].strip() or "解题需要仔细分析题目条件"
 
         return result
+
+    def test_connection(self):
+        """
+        测试与智谱AI API的连接
+
+        Returns:
+            bool: 连接是否成功
+        """
+        try:
+            # 发送一个简单的测试请求
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[{"role": "user", "content": "测试连接"}],
+                max_tokens=10,
+                temperature=0.1
+            )
+            print("API连接测试成功")
+            return True
+        except Exception as e:
+            print(f"API连接测试失败: {str(e)}")
+            return False
 
     def solve_math_problem_from_file(self, image_path, problem_text=None):
         """
