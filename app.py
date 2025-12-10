@@ -1,6 +1,8 @@
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, Response
 from flask_cors import CORS
 import os
+import json
+import time
 from PIL import Image
 from zhipu_client import ZhipuClient
 from config import Config
@@ -51,14 +53,8 @@ def solve_problem():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
         file.save(filepath)
 
-        # 调试断点：检查文件和参数
-        breakpoint()  # 调试断点 - 检查文件路径和题目文字
-
         # 调用智谱AI，使用文件路径直接调用
         result = zhipu_client.solve_math_problem_from_file(filepath, problem_text)
-
-        # 调试断点：检查AI返回结果
-        breakpoint()  # 调试断点 - 检查AI返回的结果
 
         # 删除临时文件
         try:
@@ -67,6 +63,62 @@ def solve_problem():
             pass
 
         return jsonify(result)
+
+    except Exception as e:
+        return jsonify({
+            "error": "处理失败",
+            "message": str(e)
+        }), 500
+
+@app.route('/api/solve-stream', methods=['POST'])
+def solve_problem_stream():
+    """流式解题API端点"""
+    try:
+        # 检查是否有文件上传
+        if 'image' not in request.files:
+            return jsonify({
+                "error": "没有上传图片",
+                "message": "请选择一张包含数学题目的图片"
+            }), 400
+
+        file = request.files['image']
+        if file.filename == '':
+            return jsonify({
+                "error": "没有选择文件",
+                "message": "请选择一张图片"
+            }), 400
+
+        # 获取可选的题目文字
+        problem_text = request.form.get('text', '')
+
+        # 保存文件
+        filename = f"problem_{os.urandom(8).hex()}.jpg"
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(filepath)
+
+        def generate():
+            try:
+                # 发送开始信号
+                yield f"data: {json.dumps({'type': 'start', 'message': '开始分析题目...'})}\n\n"
+
+                # 调用流式智谱AI
+                for chunk in zhipu_client.solve_math_problem_stream_from_file(filepath, problem_text):
+                    yield f"data: {json.dumps(chunk)}\n\n"
+
+                # 发送结束信号
+                yield f"data: {json.dumps({'type': 'end', 'message': '解题完成'})}\n\n"
+
+            except Exception as e:
+                yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"
+
+            finally:
+                # 删除临时文件
+                try:
+                    os.remove(filepath)
+                except:
+                    pass
+
+        return Response(generate(), mimetype='text/event-stream')
 
     except Exception as e:
         return jsonify({

@@ -283,6 +283,52 @@
         .error-message.active {
             display: block;
         }
+
+        .streaming-content {
+            background: #f8f9fa;
+            border-left: 4px solid #28a745;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .typing-indicator {
+            display: inline-block;
+            animation: typing 1s infinite;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% { opacity: 1; }
+            30% { opacity: 0.3; }
+        }
+
+        .loading-text {
+            font-size: 1.1em;
+            color: #666;
+        }
+
+        .loading-text.typing::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .typing-cursor {
+            position: relative;
+        }
     </style>
 </head>
 <body>
@@ -323,7 +369,7 @@
 
                 <div class="loading" id="loading">
                     <div class="spinner"></div>
-                    <p>AI正在分析题目，请稍候...</p>
+                    <p class="loading-text">AI正在分析题目，请稍候...</p>
                 </div>
 
                 <div class="result-content" id="resultContent">
@@ -439,6 +485,12 @@
             hideAllResultSections();
             errorMessage.classList.remove('active');
 
+            // 移除流式内容显示区域
+            const streamingSection = document.getElementById('streamingSection');
+            if (streamingSection) {
+                streamingSection.remove();
+            }
+
             // 显示加载状态
             loading.classList.add('active');
             solveButton.disabled = true;
@@ -453,31 +505,181 @@
                     formData.append('text', problemText);
                 }
 
-                // 发送请求
-                const response = await fetch('/api/solve', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const result = await response.json();
-
-                if (result.error) {
-                    showError(result.error + (result.message ? ': ' + result.message : ''));
-                } else {
-                    displayResult(result);
-                }
+                // 使用流式API
+                await solveWithStream(formData);
 
             } catch (error) {
                 showError('请求失败，请稍后重试');
                 console.error(error);
-            } finally {
                 loading.classList.remove('active');
                 solveButton.disabled = false;
             }
         });
 
+        // 流式解题函数
+        async function solveWithStream(formData) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+
+                // 使用流式API端点，但添加查询参数来触发流式响应
+                xhr.open('POST', '/api/solve-stream', true);
+
+                // 处理流式响应
+                xhr.onprogress = function() {
+                    if (xhr.status === 200) {
+                        // 获取响应文本
+                        const responseText = xhr.responseText;
+
+                        // 解析SSE格式的数据
+                        const lines = responseText.split('\n');
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                try {
+                                    const data = JSON.parse(line.substring(6));
+                                    handleStreamData(data);
+                                } catch (e) {
+                                    console.error('解析流式数据失败:', e);
+                                }
+                            }
+                        }
+                    }
+                };
+
+                xhr.onload = function() {
+                    loading.classList.remove('active');
+                    solveButton.disabled = false;
+
+                    if (xhr.status === 200) {
+                        resolve();
+                    } else {
+                        reject(new Error('请求失败'));
+                    }
+                };
+
+                xhr.onerror = function() {
+                    loading.classList.remove('active');
+                    solveButton.disabled = false;
+                    reject(new Error('网络错误'));
+                };
+
+                xhr.send(formData);
+            });
+        }
+
+        // 处理流式数据
+        function handleStreamData(data) {
+            // 显示结果区域
+            if (!resultContent.classList.contains('active')) {
+                resultContent.classList.add('active');
+            }
+
+            switch (data.type) {
+                case 'start':
+                    updateLoadingText(data.message);
+                    break;
+
+                case 'thinking':
+                    updateLoadingText(data.message);
+                    break;
+
+                case 'content':
+                    // 实时显示AI生成的内容
+                    displayStreamingContent(data.content, data.full_content);
+                    break;
+
+                case 'result':
+                    // 显示完整的结构化结果
+                    displayResult(data.data);
+                    break;
+
+                case 'error':
+                    showError(data.error || data.message);
+                    loading.classList.remove('active');
+                    solveButton.disabled = false;
+                    break;
+
+                case 'end':
+                    loading.classList.remove('active');
+                    solveButton.disabled = false;
+                    break;
+            }
+        }
+
+        // 更新加载文本
+        function updateLoadingText(message) {
+            const loadingText = loading.querySelector('.loading-text');
+            if (loadingText) {
+                loadingText.textContent = message;
+                loadingText.classList.add('typing');
+
+                // 1秒后移除打字效果
+                setTimeout(() => {
+                    loadingText.classList.remove('typing');
+                }, 1000);
+            }
+        }
+
+        // 显示流式内容
+        function displayStreamingContent(content, fullContent) {
+            // 创建一个临时的内容显示区域
+            let streamingSection = document.getElementById('streamingSection');
+
+            if (!streamingSection) {
+                streamingSection = document.createElement('div');
+                streamingSection.id = 'streamingSection';
+                streamingSection.className = 'result-item streaming-content';
+                streamingSection.style.display = 'block';
+                streamingSection.innerHTML = `
+                    <h3>🔄 实时思考过程 <span class="typing-indicator">正在输入...</span></h3>
+                    <div id="streamingContent" style="white-space: pre-wrap; line-height: 1.6; color: #333; font-family: 'Consolas', 'Monaco', monospace;"></div>
+                `;
+                resultContent.appendChild(streamingSection);
+            }
+
+            const contentDiv = document.getElementById('streamingContent');
+
+            // 添加打字机效果
+            typeText(contentDiv, fullContent);
+
+            // 自动滚动到底部
+            setTimeout(() => {
+                streamingSection.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            }, 100);
+        }
+
+        // 打字机效果
+        function typeText(element, text) {
+            element.textContent = text;
+
+            // 添加光标效果
+            if (!element.classList.contains('typing-cursor')) {
+                element.classList.add('typing-cursor');
+
+                // 创建光标
+                const cursor = document.createElement('span');
+                cursor.style.cssText = 'animation: blink 1s infinite; color: #667eea; font-weight: bold;';
+                cursor.textContent = '▊';
+                element.appendChild(cursor);
+
+                // 3秒后移除光标
+                setTimeout(() => {
+                    if (cursor.parentNode) {
+                        cursor.remove();
+                    }
+                    element.classList.remove('typing-cursor');
+                }, 3000);
+            }
+        }
+
         // 显示结果
         function displayResult(result) {
+            // 移除流式内容显示区域
+            const streamingSection = document.getElementById('streamingSection');
+            if (streamingSection) {
+                streamingSection.remove();
+            }
+
             // 题目理解
             if (result.understanding) {
                 document.getElementById('understandingText').textContent = result.understanding;
