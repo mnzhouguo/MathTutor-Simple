@@ -22,7 +22,7 @@ class Config:
     ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"  # OpenAI兼容的基础URL
 
     # AI模型参数
-    AI_MODEL = "glm-4.6"  # 使用的模型名称
+    AI_MODEL = "glm-4.6v"  # 使用的模型名称
     AI_TEMPERATURE = 0.3  # 温度参数，控制回复的随机性 (0.0-2.0)
     AI_MAX_TOKENS = 2000  # 最大生成token数
 
