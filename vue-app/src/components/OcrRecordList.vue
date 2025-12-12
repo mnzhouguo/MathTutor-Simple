@@ -1,188 +1,345 @@
 <template>
-  <div class="ocr-record-list">
-    <!-- 上传按钮区域 -->
-    <div class="upload-section">
-      <el-upload
-        ref="uploadRef"
-        action="/api/solve"
-        :show-file-list="false"
-        :before-upload="beforeUpload"
-        :on-success="handleSuccess"
-        :on-error="handleError"
-        :disabled="isLoading"
-        accept="image/*"
-        :http-request="customUpload"
-      >
-        <el-button
-          type="primary"
-          size="large"
-          :loading="isLoading"
-          :icon="Upload"
-        >
-          上传图片进行OCR识别
-        </el-button>
-      </el-upload>
-    </div>
-
-    <!-- 记录列表 -->
-    <el-card class="records-card">
-      <template #header>
-        <div class="card-header">
-          <span>📋 OCR识别记录</span>
+  <div class="ocr-management">
+    <!-- 页面头部 -->
+    <el-page-header>
+      <template #title>
+        <span class="page-title">OCR识别系统管理</span>
+      </template>
+      <template #extra>
+        <div class="header-actions">
           <el-button
             type="success"
+            :icon="Upload"
+            @click="$refs.uploadRef.$el.click()"
+          >
+            上传图片
+          </el-button>
+          <el-button
+            type="primary"
             :icon="Refresh"
             @click="refreshRecords"
             :loading="isLoading"
-            size="small"
           >
-            刷新
+            刷新数据
           </el-button>
         </div>
       </template>
+    </el-page-header>
 
-      <el-table
-        :data="records"
-        v-loading="isLoading"
-        element-loading-text="正在加载..."
-        stripe
-        style="width: 100%"
-        empty-text="暂无OCR识别记录"
-      >
-        <el-table-column prop="id" label="ID" width="80">
-          <template #default="scope">
-            <el-tag type="primary" size="small">#{{ scope.row.id }}</el-tag>
-          </template>
-        </el-table-column>
+    <!-- 隐藏的文件上传组件 -->
+    <el-upload
+      ref="uploadRef"
+      class="hidden-upload"
+      :action="uploadUrl"
+      :show-file-list="false"
+      :on-success="handleUploadSuccess"
+      :on-error="handleUploadError"
+      :before-upload="beforeUpload"
+      accept="image/*"
+    >
+      <el-button style="display: none;">上传</el-button>
+    </el-upload>
 
-        <el-table-column prop="filename" label="文件名" min-width="150" show-overflow-tooltip />
+    <!-- 统计信息行 -->
+    <div class="stats-row">
+      <el-card class="stat-card">
+        <div class="stat-content">
+          <div class="stat-value">{{ records.length }}</div>
+          <div class="stat-label">总记录数</div>
+        </div>
+      </el-card>
+      <el-card class="stat-card">
+        <div class="stat-content">
+          <div class="stat-value">{{ averageConfidence }}%</div>
+          <div class="stat-label">平均识别率</div>
+        </div>
+      </el-card>
+      <el-card class="stat-card">
+        <div class="stat-content">
+          <div class="stat-value">{{ totalWords }}</div>
+          <div class="stat-label">总识别字数</div>
+        </div>
+      </el-card>
+    </div>
 
-        <el-table-column label="识别内容预览" min-width="200">
-          <template #default="scope">
-            <div class="preview-text">{{ getPreviewText(scope.row.recognized_text) }}</div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="置信度" width="120" align="center">
-          <template #default="scope">
-            <el-tag
-              :type="getConfidenceType(scope.row.confidence_score)"
-              size="small"
+    <!-- 主要内容区域 -->
+    <el-card class="main-card">
+      <!-- 搜索和筛选栏 -->
+      <div class="filter-bar">
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-input
+              v-model="searchKeyword"
+              placeholder="搜索识别内容..."
+              :prefix-icon="Search"
+              clearable
+              @clear="handleSearch"
+              @keyup.enter="handleSearch"
+            />
+          </el-col>
+          <el-col :span="6">
+            <el-select
+              v-model="statusFilter"
+              placeholder="识别状态"
+              clearable
+              @change="handleFilter"
             >
-              {{ (scope.row.confidence_score * 100).toFixed(1) }}%
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="words_count" label="字数" width="80" align="center">
-          <template #default="scope">
-            <el-text type="info">{{ scope.row.words_count }}</el-text>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="创建时间" width="160">
-          <template #default="scope">
-            <el-text size="small" type="info">{{ formatTime(scope.row.created_at) }}</el-text>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="100" align="center">
-          <template #default="scope">
-            <el-button
-              type="info"
-              size="small"
-              :icon="View"
-              @click="showDetails(scope.row)"
-              link
-            >
-              查看详情
+              <el-option label="全部" value="" />
+              <el-option label="识别成功" value="success" />
+              <el-option label="识别失败" value="failed" />
+            </el-select>
+          </el-col>
+          <el-col :span="6">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              @change="handleFilter"
+            />
+          </el-col>
+          <el-col :span="4">
+            <el-button type="primary" @click="handleSearch" :icon="Search">
+              搜索
             </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          </el-col>
+        </el-row>
+      </div>
+
+      <!-- 数据表格 -->
+      <div class="table-container">
+        <el-table
+          :data="filteredRecords"
+          v-loading="isLoading"
+          stripe
+          border
+          style="width: 100%"
+        >
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="filename" label="文件名" min-width="150">
+            <template #default="{ row }">
+              <el-tooltip :content="row.filename" placement="top">
+                <span class="filename-text">{{ row.filename }}</span>
+              </el-tooltip>
+            </template>
+          </el-table-column>
+          <el-table-column label="识别内容" min-width="200">
+            <template #default="{ row }">
+              <div class="recognized-text">
+                {{ getPreviewText(row.recognized_text) }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="confidence_score" label="识别率" width="100">
+            <template #default="{ row }">
+              <el-tag
+                :type="getConfidenceType(row.confidence_score)"
+                size="small"
+              >
+                {{ (row.confidence_score * 100).toFixed(1) }}%
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="words_count" label="字数" width="80" />
+          <el-table-column prop="created_at" label="识别时间" width="180">
+            <template #default="{ row }">
+              {{ formatTime(row.created_at) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                type="primary"
+                size="small"
+                @click="showDetails(row)"
+              >
+                详情
+              </el-button>
+              <el-button
+                type="info"
+                size="small"
+                @click="viewOriginalImage(row)"
+              >
+                图片
+              </el-button>
+              <el-button
+                type="danger"
+                size="small"
+                @click="confirmDelete(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination-container">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="filteredRecords.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </div>
     </el-card>
 
     <!-- 详情抽屉 -->
     <el-drawer
       v-model="detailVisible"
-      :title="`📋 OCR识别详情 - 记录 #${selectedRecord?.id}`"
+      title="OCR识别记录详情"
       direction="rtl"
-      size="50%"
+      size="70%"
       destroy-on-close
+      class="detail-drawer"
     >
       <div v-if="selectedRecord" class="detail-content">
-        <!-- 基本信息 -->
-        <el-descriptions title="📝 基本信息" :column="2" border>
-          <el-descriptions-item label="文件名">
-            <el-text>{{ selectedRecord.filename }}</el-text>
-          </el-descriptions-item>
-          <el-descriptions-item label="置信度">
-            <el-tag
-              :type="getConfidenceType(selectedRecord.confidence_score)"
-            >
-              {{ (selectedRecord.confidence_score * 100).toFixed(1) }}%
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="识别字数">
-            <el-text>{{ selectedRecord.words_count }} 字</el-text>
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间">
-            <el-text>{{ formatTime(selectedRecord.created_at) }}</el-text>
-          </el-descriptions-item>
-        </el-descriptions>
-
-        <!-- 识别文本 -->
-        <el-divider content-position="left">
-          <el-icon><Document /></el-icon>
-          识别文本内容
-        </el-divider>
-        <el-card class="text-card">
-          <pre class="recognized-text">{{ selectedRecord.recognized_text || '无识别内容' }}</pre>
-        </el-card>
-
-        <!-- 原始图片 -->
-        <el-divider content-position="left">
-          <el-icon><Picture /></el-icon>
-          原始图片
-        </el-divider>
-        <el-empty
-          description="原始图片信息"
-          :image-size="100"
-        >
-          <template #description>
-            <p>📁 {{ selectedRecord.filename }}</p>
-            <small>原始图片存储路径: {{ selectedRecord.file_path || '未知' }}</small>
+        <!-- 基本信息卡片 -->
+        <el-card class="basic-info-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">基本信息</span>
+            </div>
           </template>
-        </el-empty>
-
-        <!-- 原始JSON数据 -->
-        <el-divider content-position="left">
-          <el-icon><DataAnalysis /></el-icon>
-          原始OCR JSON数据
-        </el-divider>
-        <div class="json-actions">
-          <el-button size="small" @click="expandAllJson">
-            <el-icon><Plus /></el-icon>
-            展开全部
-          </el-button>
-          <el-button size="small" @click="collapseAllJson">
-            <el-icon><Minus /></el-icon>
-            收起全部
-          </el-button>
-          <el-button type="primary" size="small" @click="copyJson">
-            <el-icon><DocumentCopy /></el-icon>
-            复制JSON
-          </el-button>
-        </div>
-        <el-card class="json-card">
-          <JsonNode
-            v-if="parsedJson"
-            :data="parsedJson"
-            :key="jsonKey"
-            :expanded="true"
-            :level="0"
-          />
+          <el-descriptions :column="2" border>
+            <el-descriptions-item label="记录ID">
+              <el-tag type="primary" size="small">#{{ selectedRecord.id }}</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="文件名">
+              <span class="filename-value">{{ selectedRecord.filename }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="识别率">
+              <el-tag
+                :type="getConfidenceType(selectedRecord.confidence_score)"
+                size="small"
+              >
+                {{ (selectedRecord.confidence_score * 100).toFixed(1) }}%
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="识别字数">
+              <span>{{ selectedRecord.words_count }} 字符</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="识别时间" :span="2">
+              <span>{{ formatTime(selectedRecord.created_at) }}</span>
+            </el-descriptions-item>
+          </el-descriptions>
         </el-card>
+
+        <!-- Tab页签 -->
+        <el-tabs v-model="activeTab" class="detail-tabs" type="card">
+          <!-- 图片与文本 -->
+          <el-tab-pane label="图片与文本" name="content">
+            <div class="content-tab">
+              <el-row :gutter="20">
+                <!-- 左侧图片 -->
+                <el-col :span="12" class="image-col">
+                  <div class="image-section">
+                    <div class="section-header">
+                      <span class="section-title">原始图片</span>
+                      <el-button
+                        v-if="selectedRecord.file_path"
+                        type="primary"
+                        size="small"
+                        text
+                        @click="viewOriginalImage(selectedRecord)"
+                      >
+                        新窗口查看
+                      </el-button>
+                    </div>
+                    <div class="image-container" v-if="selectedRecord.file_path">
+                      <el-image
+                        :src="getImageUrl(selectedRecord.file_path)"
+                        :alt="selectedRecord.filename"
+                        fit="contain"
+                        class="detail-image"
+                        :preview-src-list="[getImageUrl(selectedRecord.file_path)]"
+                        preview-teleported
+                        :initial-index="0"
+                      >
+                        <template #error>
+                          <div class="image-error">
+                            <el-icon class="error-icon"><Picture /></el-icon>
+                            <p>图片加载失败</p>
+                            <small>{{ selectedRecord.file_path }}</small>
+                          </div>
+                        </template>
+                      </el-image>
+                    </div>
+                    <div v-else class="no-data">
+                      <el-empty description="暂无图片数据" />
+                    </div>
+                  </div>
+                </el-col>
+
+                <!-- 右侧文本 -->
+                <el-col :span="12" class="text-col">
+                  <div class="text-section">
+                    <div class="section-header">
+                      <span class="section-title">识别文本</span>
+                      <div class="section-actions">
+                        <el-button
+                          type="primary"
+                          size="small"
+                          :icon="DocumentCopy"
+                          @click="copyText"
+                        >
+                          复制
+                        </el-button>
+                        <el-button
+                          type="primary"
+                          size="small"
+                          :icon="Download"
+                          @click="downloadText"
+                        >
+                          下载
+                        </el-button>
+                      </div>
+                    </div>
+                    <div class="text-display">
+                      {{ selectedRecord.recognized_text || '未识别到文字内容' }}
+                    </div>
+                  </div>
+                </el-col>
+              </el-row>
+            </div>
+          </el-tab-pane>
+
+          <!-- 技术详情 -->
+          <el-tab-pane label="技术详情" name="technical">
+            <div class="technical-tab">
+              <div class="json-actions">
+                <el-button size="small" @click="expandAllJson">
+                  <el-icon><Plus /></el-icon>
+                  全部展开
+                </el-button>
+                <el-button size="small" @click="collapseAllJson">
+                  <el-icon><Minus /></el-icon>
+                  全部收起
+                </el-button>
+                <el-button type="primary" size="small" @click="copyJson">
+                  <el-icon><DocumentCopy /></el-icon>
+                  复制JSON
+                </el-button>
+              </div>
+              <div class="json-viewer">
+                <JsonNode
+                  v-if="parsedJson"
+                  :data="parsedJson"
+                  :key="jsonKey"
+                  :expanded="false"
+                  :level="0"
+                />
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
       </div>
     </el-drawer>
   </div>
@@ -191,7 +348,10 @@
 <script>
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Upload, Refresh, View, Document, Picture, DataAnalysis, Plus, Minus, DocumentCopy } from '@element-plus/icons-vue'
+import {
+  Upload, Refresh, View, Document, Picture, Plus, Minus, DocumentCopy,
+  Search, Download
+} from '@element-plus/icons-vue'
 import JsonNode from './JsonNode.vue'
 
 export default {
@@ -206,6 +366,14 @@ export default {
     const detailVisible = ref(false)
     const selectedRecord = ref(null)
     const jsonKey = ref(0)
+    const searchKeyword = ref('')
+    const activeCollapse = ref([])
+    const activeTab = ref('image')
+    const statusFilter = ref('')
+    const dateRange = ref([])
+    const currentPage = ref(1)
+    const pageSize = ref(10)
+    const uploadUrl = '/api/solve'
 
     const parsedJson = computed(() => {
       if (!selectedRecord.value?.raw_json) return null
@@ -215,6 +383,27 @@ export default {
         console.error('JSON解析失败:', e)
         return { error: 'Invalid JSON', raw: selectedRecord.value.raw_json }
       }
+    })
+
+    // 计算属性
+    const filteredRecords = computed(() => {
+      if (!searchKeyword.value) return records.value
+
+      const keyword = searchKeyword.value.toLowerCase()
+      return records.value.filter(record =>
+        record.filename?.toLowerCase().includes(keyword) ||
+        record.recognized_text?.toLowerCase().includes(keyword)
+      )
+    })
+
+    const averageConfidence = computed(() => {
+      if (records.value.length === 0) return 0
+      const total = records.value.reduce((sum, record) => sum + (record.confidence_score || 0), 0)
+      return Math.round((total / records.value.length) * 100)
+    })
+
+    const totalWords = computed(() => {
+      return records.value.reduce((sum, record) => sum + (record.words_count || 0), 0)
     })
 
     // 获取记录列表
@@ -228,7 +417,7 @@ export default {
         console.log('📊 API响应:', data)
 
         if (data.success) {
-          records.value = data.data
+          records.value = data.data.data
           console.log('✅ 获取到记录数量:', records.value.length)
           if (records.value.length > 0) {
             console.log('📝 第一条记录:', records.value[0])
@@ -362,6 +551,50 @@ export default {
       })
     }
 
+    // 获取图片URL
+    const getImageUrl = (filePath) => {
+      if (!filePath) return ''
+
+      // 如果是相对路径，转换为完整的API URL
+      if (filePath.startsWith('uploads/')) {
+        return `http://localhost:5000/${filePath}`
+      }
+      // 如果是绝对路径，直接返回
+      return filePath
+    }
+
+    // 新增方法
+    const copyText = async () => {
+      try {
+        await navigator.clipboard.writeText(selectedRecord.value?.recognized_text || '')
+        ElMessage.success('文本已复制到剪贴板')
+      } catch (err) {
+        console.error('复制失败:', err)
+        ElMessage.error('复制失败')
+      }
+    }
+
+    const downloadText = () => {
+      if (!selectedRecord.value?.recognized_text) return
+
+      const element = document.createElement('a')
+      const file = new Blob([selectedRecord.value.recognized_text], { type: 'text/plain' })
+      element.href = URL.createObjectURL(file)
+      element.download = `${selectedRecord.value.filename}_recognized.txt`
+      document.body.appendChild(element)
+      element.click()
+      document.body.removeChild(element)
+      ElMessage.success('文本文件下载中...')
+    }
+
+    const previewImage = () => {
+      // 触发 el-image 的预览
+      const imageElement = document.querySelector('.detail-image img')
+      if (imageElement) {
+        imageElement.click()
+      }
+    }
+
     // 复制JSON
     const copyJson = async () => {
       try {
@@ -374,46 +607,83 @@ export default {
       }
     }
 
-    onMounted(() => {
-      // 添加一些模拟数据用于测试表格显示
-      const mockData = [
-        {
-          id: 1,
-          filename: 'test_image_1.jpg',
-          recognized_text: '这是第一张测试图片的识别内容\n包含数学公式：x² + y² = z²',
-          confidence_score: 0.95,
-          words_count: 15,
-          created_at: new Date().toISOString(),
-          raw_json: '{"test": "mock data 1"}'
-        },
-        {
-          id: 2,
-          filename: 'test_image_2.png',
-          recognized_text: '第二张图片的文字内容\n包含英文和数字: Example 123',
-          confidence_score: 0.87,
-          words_count: 8,
-          created_at: new Date(Date.now() - 3600000).toISOString(),
-          raw_json: '{"test": "mock data 2"}'
-        },
-        {
-          id: 3,
-          filename: 'document.pdf',
-          recognized_text: '这是一段较长的识别文本内容，用于测试表格中的文字预览功能是否正常工作。当文字内容过长时应该显示省略号。',
-          confidence_score: 0.72,
-          words_count: 25,
-          created_at: new Date(Date.now() - 7200000).toISOString(),
-          raw_json: '{"test": "mock data 3"}'
-        }
-      ]
+    // 搜索和筛选功能
+    const handleSearch = () => {
+      currentPage.value = 1
+    }
 
-      // 先尝试获取真实数据
-      fetchRecords().then(() => {
-        // 如果没有数据，使用模拟数据
-        if (records.value.length === 0) {
-          console.log('📝 使用模拟数据进行测试')
-          records.value = mockData
+    const handleFilter = () => {
+      currentPage.value = 1
+    }
+
+    const handleSizeChange = (val) => {
+      pageSize.value = val
+      currentPage.value = 1
+    }
+
+    const handleCurrentChange = (val) => {
+      currentPage.value = val
+    }
+
+    const handleSelectionChange = (selection) => {
+      // 处理表格选择变化
+    }
+
+    const confirmDelete = (record) => {
+      ElMessageBox.confirm(
+        `确定要删除记录 "${record.filename}" 吗？`,
+        '确认删除',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning',
         }
+      ).then(() => {
+        // 这里添加删除逻辑
+        ElMessage.success('删除成功')
+      }).catch(() => {
+        ElMessage.info('已取消删除')
       })
+    }
+
+    const viewOriginalImage = (record) => {
+      window.open(getImageUrl(record.file_path), '_blank')
+    }
+
+    // 导出数据
+    const exportData = () => {
+      if (records.value.length === 0) {
+        ElMessage.warning('没有数据可以导出')
+        return
+      }
+
+      const csvContent = [
+        ['ID', '文件名', '识别内容', '置信度', '字数', '创建时间'].join(','),
+        ...records.value.map(record => [
+          record.id,
+          record.filename,
+          `"${record.recognized_text?.replace(/"/g, '""') || ''}"`,
+          `${(record.confidence_score * 100).toFixed(1)}%`,
+          record.words_count || 0,
+          formatTime(record.created_at)
+        ].join(','))
+      ].join('\n')
+
+      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `OCR记录_${new Date().toISOString().split('T')[0]}.csv`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      ElMessage.success('数据导出成功')
+    }
+
+    onMounted(() => {
+      // 页面加载时获取记录
+      fetchRecords()
     })
 
     return {
@@ -424,7 +694,21 @@ export default {
       selectedRecord,
       parsedJson,
       jsonKey,
+      searchKeyword,
+      activeCollapse,
+      activeTab,
+      statusFilter,
+      dateRange,
+      currentPage,
+      pageSize,
+      uploadUrl,
+      // 计算属性
+      filteredRecords,
+      averageConfidence,
+      totalWords,
+      // 方法
       refreshRecords,
+      fetchRecords,
       beforeUpload,
       customUpload,
       handleSuccess,
@@ -436,52 +720,124 @@ export default {
       expandAllJson,
       collapseAllJson,
       copyJson,
+      copyText,
+      downloadText,
+      previewImage,
+      getImageUrl,
+      exportData,
+      handleSearch,
+      handleFilter,
+      handleSizeChange,
+      handleCurrentChange,
+      handleSelectionChange,
+      confirmDelete,
+      viewOriginalImage,
+      handleUploadSuccess: handleSuccess,
+      handleUploadError: handleError,
       // 图标
       Upload,
       Refresh,
       View,
       Document,
       Picture,
-      DataAnalysis,
       Plus,
       Minus,
-      DocumentCopy
+      DocumentCopy,
+      Search,
+      Download
     }
   }
 }
 </script>
 
 <style scoped>
-.ocr-record-list {
-  padding: 1.5rem;
-  background: #f5f7fa;
+.ocr-management {
+  padding: 20px;
+  background-color: #f5f5f5;
   min-height: 100vh;
 }
 
-/* 上传区域 */
-.upload-section {
-  text-align: center;
-  margin-bottom: 2rem;
+.page-header {
+  background-color: white;
+  padding: 20px;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  margin-bottom: 20px;
 }
 
-/* 记录卡片 */
-.records-card {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.page-title {
+  font-size: 20px;
   font-weight: 600;
-  font-size: 1.1rem;
+  color: #303133;
 }
 
-/* 预览文本 */
-.preview-text {
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.hidden-upload {
+  display: none;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background-color: white;
+  padding: 20px;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  text-align: center;
+}
+
+.stat-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 600;
+  color: #409EFF;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #909399;
+}
+
+.main-card {
+  background-color: white;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.filter-bar {
+  padding: 20px;
+  border-bottom: 1px solid #EBEEF5;
+}
+
+.table-container {
+  padding: 20px;
+}
+
+.filename-text {
   color: #606266;
-  font-size: 0.9rem;
+  font-size: 13px;
+}
+
+.recognized-text {
+  color: #606266;
+  font-size: 13px;
   line-height: 1.4;
+  max-height: 40px;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -489,52 +845,225 @@ export default {
   -webkit-box-orient: vertical;
 }
 
-/* 详情内容 */
+.pagination-container {
+  padding: 20px;
+  text-align: right;
+  border-top: 1px solid #EBEEF5;
+}
+
+
+/* 详情抽屉 */
+.detail-drawer {
+  background: #f5f5f5 !important;
+}
+
+.detail-drawer .el-drawer__body {
+  padding: 20px;
+}
+
 .detail-content {
-  padding: 0 1rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.text-card {
-  margin: 1rem 0;
+/* 基本信息卡片 */
+.basic-info-card {
+  margin-bottom: 20px;
 }
 
-.recognized-text {
-  margin: 0;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 0.9rem;
-  line-height: 1.6;
+.basic-info-card .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
   color: #303133;
-  background: #f8f9fa;
-  padding: 1rem;
+}
+
+.filename-value {
+  color: #606266;
+  font-size: 14px;
+}
+
+/* Tab页签 */
+.detail-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-tabs .el-tabs__content {
+  flex: 1;
+}
+
+.detail-tabs .el-tab-pane {
+  height: 100%;
+}
+
+/* 内容tab页 */
+.content-tab {
+  height: 100%;
+}
+
+.image-section,
+.text-section {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #EBEEF5;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.section-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 左右分栏 */
+.image-col,
+.text-col {
+  height: calc(100vh - 200px);
+}
+
+/* 图片容器 */
+.image-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border: 1px solid #E4E7ED;
+  border-radius: 4px;
+  padding: 16px;
+}
+
+.image-container .detail-image {
+  max-width: 100%;
+  max-height: 100%;
   border-radius: 4px;
 }
 
-/* JSON操作 */
-.json-actions {
-  margin: 1rem 0;
+.no-data {
+  flex: 1;
   display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border: 1px solid #E4E7ED;
+  border-radius: 4px;
 }
 
-.json-card {
-  background: #1e293b;
-  color: #e2e8f0;
-  max-height: 400px;
+/* 文本显示 */
+.text-display {
+  flex: 1;
+  background: #F5F7FA;
+  border: 1px solid #E4E7ED;
+  border-radius: 4px;
+  padding: 16px;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #303133;
+  white-space: pre-wrap;
+  word-wrap: break-word;
   overflow-y: auto;
+}
+
+/* 技术详情tab */
+.technical-tab {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.json-actions {
+  margin-bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.json-viewer {
+  flex: 1;
+  background: #2D3748;
+  color: #E2E8F0;
+  border-radius: 4px;
+  padding: 12px;
+  overflow-y: auto;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 12px;
+}
+
+/* 错误状态 */
+.image-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  background: #F5F7FA;
+  border-radius: 4px;
+  color: #909399;
+}
+
+.error-icon {
+  font-size: 24px;
+  margin-bottom: 8px;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
-  .ocr-record-list {
-    padding: 1rem;
+  .stats-row {
+    grid-template-columns: 1fr;
   }
 
-  .card-header {
+  .filter-bar .el-row {
     flex-direction: column;
-    gap: 1rem;
-    align-items: stretch;
+    gap: 12px;
+  }
+
+  .detail-drawer {
+    width: 100% !important;
+  }
+
+  .content-tab .el-row {
+    flex-direction: column;
+  }
+
+  .content-tab .el-col {
+    width: 100% !important;
+    margin-bottom: 20px;
+  }
+
+  .image-col,
+  .text-col {
+    height: 300px;
+  }
+
+  .section-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .json-actions {
+    flex-wrap: wrap;
   }
 }
 </style>

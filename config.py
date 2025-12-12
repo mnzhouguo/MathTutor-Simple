@@ -15,7 +15,8 @@ class Config:
     # Flask配置
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'ocr-secret-key-2024'
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
-    UPLOAD_FOLDER = 'uploads'
+    # 使用绝对路径确保上传目录正确
+    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'uploads')
 
     # 百度OCR API配置
     BAIDU_API_KEY = os.environ.get('BAIDU_API_KEY') or "yuKIK2DC61nyyRCDVXwSMKuJ"
