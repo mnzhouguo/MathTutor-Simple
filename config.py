@@ -1,6 +1,6 @@
 """
-MathTutor AI 配置文件
-包含智谱AI API配置和模型参数
+OCR应用配置文件
+包含百度OCR API和数据库配置
 """
 
 import os
@@ -13,39 +13,20 @@ class Config:
     """应用配置类"""
 
     # Flask配置
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'your-secret-key-here'
+    SECRET_KEY = os.environ.get('SECRET_KEY') or 'ocr-secret-key-2024'
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
     UPLOAD_FOLDER = 'uploads'
 
-    # 智谱AI API配置
-    ZHIPU_API_KEY = os.environ.get('ZHIPU_API_KEY') or "4603ef969b6c49eebac68616487fd46d.mW0ldE09Ir0sN6Ja"
-    ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"  # OpenAI兼容的基础URL
+    # 百度OCR API配置
+    BAIDU_API_KEY = os.environ.get('BAIDU_API_KEY') or "yuKIK2DC61nyyRCDVXwSMKuJ"
+    BAIDU_SECRET_KEY = os.environ.get('BAIDU_SECRET_KEY') or "t2uybCmT8pUeLdMFyeXJsULjnw6VYg5l"
 
-    # AI模型参数
-    AI_MODEL = "glm-4.6v"  # 使用的模型名称
-    AI_TEMPERATURE = 0.3  # 温度参数，控制回复的随机性 (0.0-2.0)
-    AI_MAX_TOKENS = 2000  # 最大生成token数
-
-    # 系统提示词配置
-    SYSTEM_PROMPT = """你是一位专业的初中数学老师，擅长解答7年级数学压轴题。
-请仔细分析图片中的数学题目，并提供：
-1. 题目理解（用文字描述题目内容）
-2. 解题步骤（详细、清晰的步骤）
-3. 最终答案
-4. 相关知识点
-5. 解题技巧提示
-
-请用JSON格式返回结果，格式如下：
-{
-    "understanding": "题目内容描述",
-    "steps": [
-        {"step": 1, "description": "步骤描述", "explanation": "详细解释"},
-        {"step": 2, "description": "步骤描述", "explanation": "详细解释"}
-    ],
-    "answer": "最终答案",
-    "knowledge_points": ["知识点1", "知识点2"],
-    "tips": "解题技巧提示"
-}"""
+    # MySQL数据库配置
+    DB_HOST = os.environ.get('DB_HOST') or 'rm-bp1hxh7kia75xb57j1o.mysql.rds.aliyuncs.com'
+    DB_PORT = os.environ.get('DB_PORT') or 3306
+    DB_USER = os.environ.get('DB_USER') or 'zgroot'
+    DB_PASSWORD = os.environ.get('DB_PASSWORD') or 'n1bTDx2Qici-5srBcZNm5Q'
+    DB_NAME = os.environ.get('DB_NAME') or 'math_db'
 
 class DevelopmentConfig(Config):
     """开发环境配置"""

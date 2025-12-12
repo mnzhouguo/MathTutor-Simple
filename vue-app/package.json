@@ -1,0 +1,20 @@
+{
+  "name": "math-tutor-vue",
+  "version": "1.0.0",
+  "description": "Math Tutor AI Solver built with Vue 3",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@vueuse/core": "^10.7.0",
+    "element-plus": "^2.12.0",
+    "vue": "^3.5.25"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^4.5.2",
+    "vite": "^5.0.0"
+  }
+}
