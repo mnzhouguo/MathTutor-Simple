@@ -2,7 +2,10 @@ from abc import ABC, abstractmethod
 from typing import List, Optional, Dict, Any
 import mysql.connector
 from mysql.connector import Error
-from config import Config
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from app_config import Config
 
 
 class BaseRepository(ABC):

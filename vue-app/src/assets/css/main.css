@@ -6,14 +6,11 @@
 
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     min-height: 100vh;
-    padding: 20px;
 }
 
 #app {
-    max-width: 1200px;
-    margin: 0 auto;
+    min-height: 100vh;
 }
 
 .header {
@@ -32,18 +29,7 @@ body {
     opacity: 0.9;
 }
 
-.main-content {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 30px;
-    margin-bottom: 30px;
-}
-
-@media (max-width: 768px) {
-    .main-content {
-        grid-template-columns: 1fr;
-    }
-}
+/* 移除了旧的主内容网格样式，让Vue组件使用自己的布局 */
 
 .card {
     background: white;

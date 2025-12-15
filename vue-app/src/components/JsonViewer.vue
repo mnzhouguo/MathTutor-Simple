@@ -26,7 +26,7 @@
 </template>
 
 <script>
-import { ref, watch } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import JsonNode from './JsonNode.vue'
 
 export default {
@@ -49,33 +49,27 @@ export default {
         return JSON.parse(jsonString)
       } catch (e) {
         console.error('JSON解析失败:', e)
-        return { error: 'Invalid JSON', raw: jsonString }
+        return { error: 'Invalid JSON', raw: jsonString, message: 'JSON数据格式错误' }
       }
     }
 
-    const expandAll = () => {
-      const nodes = document.querySelectorAll('.json-node')
-      nodes.forEach(node => {
-        const toggle = node.querySelector('.toggle')
-        const content = node.querySelector('.node-content')
-        if (toggle && content && content.style.display === 'none') {
-          toggle.click()
-        }
+    const expandAll = async () => {
+      await nextTick()
+      const toggles = document.querySelectorAll('.json-tree-toggle.collapsed')
+      toggles.forEach(toggle => {
+        toggle.click()
       })
     }
 
-    const collapseAll = () => {
-      const nodes = document.querySelectorAll('.json-node')
-      nodes.forEach(node => {
-        const toggle = node.querySelector('.toggle')
-        const content = node.querySelector('.node-content')
-        if (toggle && content && content.style.display !== 'none') {
-          toggle.click()
-        }
+    const collapseAll = async () => {
+      await nextTick()
+      const toggles = document.querySelectorAll('.json-tree-toggle.expanded')
+      toggles.forEach(toggle => {
+        toggle.click()
       })
     }
 
-    const copyJson = async () => {
+    const copyJson = async (event) => {
       try {
         const jsonString = JSON.stringify(jsonData.value, null, 2)
         await navigator.clipboard.writeText(jsonString)
@@ -119,8 +113,8 @@ export default {
 .json-viewer {
   background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
   border: 2px solid #cbd5e1;
-  max-height: 600px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .json-header {
@@ -180,7 +174,8 @@ export default {
   background: #1e293b;
   border-radius: 8px;
   padding: 1rem;
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 500px;
   color: #e2e8f0;
 }
 

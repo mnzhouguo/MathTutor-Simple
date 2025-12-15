@@ -4,7 +4,10 @@ from flask import request, jsonify
 from werkzeug.utils import secure_filename
 from services.ocr_service import OcrService
 from entities.models import ApiResponse
-from config import Config
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from app_config import Config
 
 
 class OcrController:

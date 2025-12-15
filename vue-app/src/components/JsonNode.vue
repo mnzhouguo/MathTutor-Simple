@@ -1,69 +1,117 @@
 <template>
-  <div class="json-node" :style="{ paddingLeft: level * 20 + 'px' }">
-    <div v-if="isObject && !isArray" class="node-line">
-      <span
-        class="toggle"
-        @click="toggle"
-        :class="{ 'expanded': expanded, 'collapsed': !expanded }"
-      >
-        {{ expanded ? '▼' : '▶' }}
-      </span>
-      <span class="key-bracket">{</span>
-      <span class="info-text" v-if="!expanded">
-        {{ Object.keys(data).length }} keys
-      </span>
-      <span class="key-bracket" v-if="!expanded">}</span>
-    </div>
+  <div class="json-tree-node" :class="{ 'json-root': level === 0 }">
+    <!-- 对象类型 -->
+    <template v-if="isObject && !isArray">
+      <div class="json-tree-line">
+        <!-- 展开/折叠按钮 -->
+        <span
+          v-if="hasChildren"
+          class="json-tree-toggle"
+          :class="{ 'expanded': expanded, 'collapsed': !expanded }"
+          @click="toggle"
+        >
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path
+              v-if="expanded"
+              d="M12.78 6.22a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06 0L3.22 7.28a.75.75 0 010-1.06l.75-.75a.75.75 0 011.06 0L8 8.44l2.97-2.97a.75.75 0 011.06 0l.75.75z"
+              fill="currentColor"
+            />
+            <path
+              v-else
+              d="M6.22 12.78a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-.75.75a.75.75 0 01-1.06 0L8 7.56l-2.97 2.97a.75.75 0 01-1.06 0l-.75-.75z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+        <span v-else class="json-tree-spacer"></span>
 
-    <div v-else-if="isArray" class="node-line">
-      <span
-        class="toggle"
-        @click="toggle"
-        :class="{ 'expanded': expanded, 'collapsed': !expanded }"
-      >
-        {{ expanded ? '▼' : '▶' }}
-      </span>
-      <span class="key-bracket">[</span>
-      <span class="info-text" v-if="!expanded">
-        {{ data.length }} items
-      </span>
-      <span class="key-bracket" v-if="!expanded">]</span>
-    </div>
+        <!-- 对象开始括号 -->
+        <span class="json-tree-bracket">{</span>
+        <span v-if="!expanded && hasChildren" class="json-tree-info">
+          {{ Object.keys(data).length }} keys
+        </span>
+        <span v-if="!expanded && hasChildren" class="json-tree-bracket">}</span>
+      </div>
 
-    <div v-else class="node-line primitive">
-      <span v-if="key" class="key">"{{ key}}": </span>
-      <span :class="getValueClass(data)">{{ formatValue(data) }}</span>
-    </div>
-
-    <div v-if="expanded && (isObject || isArray)" class="node-content">
-      <template v-if="isObject">
-        <JsonNode
-          v-for="(value, key) in data"
-          :key="key"
-          :data="value"
-          :key-prop="key"
-          :level="level + 1"
-          :expanded="level < 2"
-        />
-        <div class="node-line" :style="{ paddingLeft: level * 20 + 'px' }">
-          <span class="key-bracket">}</span>
+      <!-- 子节点容器 -->
+      <div v-if="expanded && hasChildren" class="json-tree-children">
+        <template v-for="(value, key) in data" :key="key">
+          <JsonNode
+            :data="value"
+            :key-prop="key"
+            :level="level + 1"
+            :expanded="level < 1"
+          />
+        </template>
+        <div class="json-tree-line json-tree-close">
+          <span class="json-tree-spacer"></span>
+          <span class="json-tree-bracket">}</span>
         </div>
-      </template>
+      </div>
+    </template>
 
-      <template v-else-if="isArray">
-        <JsonNode
-          v-for="(item, index) in data"
-          :key="index"
-          :data="item"
-          :key-prop="index"
-          :level="level + 1"
-          :expanded="level < 1"
-        />
-        <div class="node-line" :style="{ paddingLeft: level * 20 + 'px' }">
-          <span class="key-bracket">]</span>
+    <!-- 数组类型 -->
+    <template v-else-if="isArray">
+      <div class="json-tree-line">
+        <!-- 展开/折叠按钮 -->
+        <span
+          v-if="hasChildren"
+          class="json-tree-toggle"
+          :class="{ 'expanded': expanded, 'collapsed': !expanded }"
+          @click="toggle"
+        >
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path
+              v-if="expanded"
+              d="M12.78 6.22a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06 0L3.22 7.28a.75.75 0 010-1.06l.75-.75a.75.75 0 011.06 0L8 8.44l2.97-2.97a.75.75 0 011.06 0l.75.75z"
+              fill="currentColor"
+            />
+            <path
+              v-else
+              d="M6.22 12.78a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-.75.75a.75.75 0 01-1.06 0L8 7.56l-2.97 2.97a.75.75 0 01-1.06 0l-.75-.75z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+        <span v-else class="json-tree-spacer"></span>
+
+        <!-- 数组开始括号 -->
+        <span class="json-tree-bracket">[</span>
+        <span v-if="!expanded && hasChildren" class="json-tree-info">
+          {{ data.length }} items
+        </span>
+        <span v-if="!expanded && hasChildren" class="json-tree-bracket">]</span>
+      </div>
+
+      <!-- 子节点容器 -->
+      <div v-if="expanded && hasChildren" class="json-tree-children">
+        <template v-for="(item, index) in data" :key="index">
+          <JsonNode
+            :data="item"
+            :key-prop="index"
+            :level="level + 1"
+            :expanded="level < 1"
+          />
+        </template>
+        <div class="json-tree-line json-tree-close">
+          <span class="json-tree-spacer"></span>
+          <span class="json-tree-bracket">]</span>
         </div>
-      </template>
-    </div>
+      </div>
+    </template>
+
+    <!-- 基础类型（原始值） -->
+    <template v-else>
+      <div class="json-tree-line json-tree-primitive">
+        <span class="json-tree-spacer"></span>
+        <span v-if="key !== null && key !== undefined" class="json-tree-key">
+          "{{ key }}":
+        </span>
+        <span class="json-tree-value" :class="getValueClass(data)">
+          {{ formatValue(data) }}
+        </span>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -94,15 +142,27 @@ export default {
     const isExpanded = ref(props.expanded)
 
     const key = computed(() => props.keyProp)
+
     const isObject = computed(() => {
       return props.data !== null && typeof props.data === 'object' && !Array.isArray(props.data)
     })
+
     const isArray = computed(() => {
       return Array.isArray(props.data)
     })
 
+    const hasChildren = computed(() => {
+      if (isObject.value) {
+        return Object.keys(props.data).length > 0
+      }
+      if (isArray.value) {
+        return props.data.length > 0
+      }
+      return false
+    })
+
     const toggle = () => {
-      if (isObject.value || isArray.value) {
+      if (hasChildren.value) {
         isExpanded.value = !isExpanded.value
       }
     }
@@ -117,17 +177,18 @@ export default {
     }
 
     const getValueClass = (value) => {
-      if (value === null || value === undefined) return 'value-null'
-      if (typeof value === 'string') return 'value-string'
-      if (typeof value === 'number') return 'value-number'
-      if (typeof value === 'boolean') return 'value-boolean'
-      return 'value-object'
+      if (value === null || value === undefined) return 'json-tree-null'
+      if (typeof value === 'string') return 'json-tree-string'
+      if (typeof value === 'number') return 'json-tree-number'
+      if (typeof value === 'boolean') return 'json-tree-boolean'
+      return 'json-tree-string'
     }
 
     return {
       key,
       isObject,
       isArray,
+      hasChildren,
       expanded: isExpanded,
       toggle,
       formatValue,
@@ -138,88 +199,174 @@ export default {
 </script>
 
 <style scoped>
-.json-node {
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  white-space: nowrap;
+/* JSON Tree 样式 - 参考VS Code和Chrome DevTools设计 */
+.json-tree-node {
+  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8f0;
 }
 
-.node-line {
+.json-tree-line {
   display: flex;
   align-items: center;
-  padding: 2px 0;
+  min-height: 20px;
+  white-space: nowrap;
+  position: relative;
 }
 
-.node-line.primitive {
-  padding: 2px 0;
+.json-tree-primitive {
+  padding-left: 16px;
 }
 
-.toggle {
+/* 缩进 - 每级缩进16px */
+.json-tree-node:not(.json-root) {
+  padding-left: 16px;
+}
+
+/* 展开/折叠按钮 */
+.json-tree-toggle {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: #60a5fa;
-  margin-right: 8px;
-  font-size: 12px;
-  width: 16px;
-  display: inline-block;
-  text-align: center;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  margin-right: 4px;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
   user-select: none;
 }
 
-.toggle:hover {
+.json-tree-toggle:hover {
+  background: rgba(96, 165, 250, 0.15);
   color: #93c5fd;
 }
 
-.key {
-  color: #f87171;
-  margin-right: 8px;
+.json-tree-toggle svg {
+  transition: transform 0.15s ease;
 }
 
-.key-bracket {
+/* 占位符 - 对齐没有子节点的项目 */
+.json-tree-spacer {
+  width: 20px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* 子节点容器 - 简化连接线实现 */
+.json-tree-children {
+  position: relative;
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(96, 165, 250, 0.2);
+}
+
+/* 闭合括号特殊样式 */
+.json-tree-close {
+  margin-left: -4px;
+}
+
+/* 语法高亮 */
+.json-tree-key {
+  color: #60a5fa;
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+.json-tree-bracket {
   color: #a78bfa;
+  font-weight: 500;
 }
 
-.info-text {
+.json-tree-info {
   color: #9ca3af;
-  margin-left: 8px;
   font-style: italic;
+  font-size: 11px;
+  margin: 0 4px;
 }
 
-.value-string {
+.json-tree-value {
+  word-break: break-all;
+}
+
+.json-tree-string {
   color: #86efac;
 }
 
-.value-number {
+.json-tree-number {
   color: #fbbf24;
 }
 
-.value-boolean {
-  color: #f472b6;
+.json-tree-boolean {
+  color: #f87171;
 }
 
-.value-null {
+.json-tree-null {
   color: #9ca3af;
+  font-style: italic;
 }
 
-.value-object {
+/* 折叠状态样式优化 */
+.json-tree-toggle.collapsed {
+  color: #64748b;
+}
+
+.json-tree-toggle.collapsed:hover {
   color: #60a5fa;
 }
 
-/* 滚动条样式 */
-.json-viewer::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* 间距调整 */
+.json-tree-node:not(.json-root) + .json-tree-node:not(.json-root) {
+  margin-top: 1px;
 }
 
-.json-viewer::-webkit-scrollbar-track {
-  background: #374151;
-  border-radius: 4px;
+/* 选中状态（可选） */
+.json-tree-line:hover {
+  background: rgba(96, 165, 250, 0.05);
+  border-radius: 3px;
 }
 
-.json-viewer::-webkit-scrollbar-thumb {
-  background: #6b7280;
-  border-radius: 4px;
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .json-tree-node {
+    font-size: 11px;
+  }
+
+  .json-tree-toggle {
+    width: 14px;
+    height: 14px;
+  }
+
+  .json-tree-spacer {
+    width: 18px;
+  }
 }
 
-.json-viewer::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+/* 动画效果 */
+.json-tree-children {
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+/* 确保文本不会溢出 */
+.json-tree-value {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+/* 改善可读性的小调整 */
+.json-tree-line.json-tree-primitive {
+  margin-left: 4px;
+}
+
+/* 空对象/数组的特殊处理 */
+.json-tree-line:has(+ .json-tree-children:empty) {
+  opacity: 0.7;
 }
 </style>

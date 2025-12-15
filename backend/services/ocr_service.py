@@ -9,7 +9,10 @@ from utils.baidu_ocr import BaiduOCRClient
 from repositories.ocr_repository import OcrRepository
 from entities.models import OcrProcessResult, ApiResponse
 from entities.model.ocr_entity import OcrEntity as OcrRecord
-from config import Config
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from app_config import Config
 
 
 class OcrService:

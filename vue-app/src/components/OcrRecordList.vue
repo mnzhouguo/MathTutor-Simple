@@ -3,17 +3,26 @@
     <!-- 页面头部 -->
     <el-page-header>
       <template #title>
-        <span class="page-title">OCR识别系统管理</span>
+        <span class="page-title">题库管理系统</span>
       </template>
       <template #extra>
         <div class="header-actions">
           <el-button
             type="success"
             :icon="Upload"
-            @click="$refs.uploadRef.$el.click()"
+            @click="triggerUpload"
           >
             上传图片
           </el-button>
+          <el-tooltip content="Ctrl+V 粘贴剪贴板图片" placement="top">
+            <el-button
+              type="primary"
+              :icon="Document"
+              @click="pasteFromClipboard"
+            >
+              粘贴图片
+            </el-button>
+          </el-tooltip>
           <el-button
             type="primary"
             :icon="Refresh"
@@ -27,25 +36,20 @@
     </el-page-header>
 
     <!-- 隐藏的文件上传组件 -->
-    <el-upload
-      ref="uploadRef"
-      class="hidden-upload"
-      :action="uploadUrl"
-      :show-file-list="false"
-      :on-success="handleUploadSuccess"
-      :on-error="handleUploadError"
-      :before-upload="beforeUpload"
+    <input
+      ref="fileInput"
+      type="file"
+      style="display: none"
       accept="image/*"
-    >
-      <el-button style="display: none;">上传</el-button>
-    </el-upload>
+      @change="handleFileChange"
+    />
 
     <!-- 统计信息行 -->
     <div class="stats-row">
       <el-card class="stat-card">
         <div class="stat-content">
           <div class="stat-value">{{ records.length }}</div>
-          <div class="stat-label">总记录数</div>
+          <div class="stat-label">题目总数</div>
         </div>
       </el-card>
       <el-card class="stat-card">
@@ -57,7 +61,7 @@
       <el-card class="stat-card">
         <div class="stat-content">
           <div class="stat-value">{{ totalWords }}</div>
-          <div class="stat-label">总识别字数</div>
+          <div class="stat-label">总文字数</div>
         </div>
       </el-card>
     </div>
@@ -126,14 +130,14 @@
               </el-tooltip>
             </template>
           </el-table-column>
-          <el-table-column label="识别内容" min-width="200">
+          <el-table-column label="题目内容" min-width="200">
             <template #default="{ row }">
               <div class="recognized-text">
                 {{ getPreviewText(row.recognized_text) }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="confidence_score" label="识别率" width="100">
+          <el-table-column prop="confidence_score" label="识别准确率" width="100">
             <template #default="{ row }">
               <el-tag
                 :type="getConfidenceType(row.confidence_score)"
@@ -143,8 +147,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="words_count" label="字数" width="80" />
-          <el-table-column prop="created_at" label="识别时间" width="180">
+          <el-table-column prop="created_at" label="添加时间" width="180">
             <template #default="{ row }">
               {{ formatTime(row.created_at) }}
             </template>
@@ -194,43 +197,50 @@
     <!-- 详情抽屉 -->
     <el-drawer
       v-model="detailVisible"
-      title="OCR识别记录详情"
+      title=""
       direction="rtl"
       size="70%"
       destroy-on-close
       class="detail-drawer"
     >
+      <!-- 自定义标题 -->
+      <template #header>
+        <div class="drawer-header">
+          <div class="header-content">
+            <span class="header-icon">📋</span>
+            <span class="header-title">OCR识别记录详情</span>
+          </div>
+        </div>
+      </template>
       <div v-if="selectedRecord" class="detail-content">
-        <!-- 基本信息卡片 -->
-        <el-card class="basic-info-card">
-          <template #header>
-            <div class="card-header">
-              <span class="card-title">基本信息</span>
-            </div>
-          </template>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="记录ID">
-              <el-tag type="primary" size="small">#{{ selectedRecord.id }}</el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="文件名">
-              <span class="filename-value">{{ selectedRecord.filename }}</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="识别率">
-              <el-tag
-                :type="getConfidenceType(selectedRecord.confidence_score)"
-                size="small"
-              >
-                {{ (selectedRecord.confidence_score * 100).toFixed(1) }}%
-              </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="识别字数">
-              <span>{{ selectedRecord.words_count }} 字符</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="识别时间" :span="2">
-              <span>{{ formatTime(selectedRecord.created_at) }}</span>
-            </el-descriptions-item>
-          </el-descriptions>
-        </el-card>
+        <!-- 基本信息条 - 一行显示 -->
+        <div class="basic-info-bar">
+          <div class="info-item">
+            <span class="info-label">ID:</span>
+            <el-tag type="primary" size="small">#{{ selectedRecord.id }}</el-tag>
+          </div>
+          <div class="info-item">
+            <span class="info-label">文件:</span>
+            <span class="filename-value">{{ selectedRecord.filename }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">识别率:</span>
+            <el-tag
+              :type="getConfidenceType(selectedRecord.confidence_score)"
+              size="small"
+            >
+              {{ (selectedRecord.confidence_score * 100).toFixed(1) }}%
+            </el-tag>
+          </div>
+          <div class="info-item">
+            <span class="info-label">字数:</span>
+            <span>{{ selectedRecord.words_count }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">时间:</span>
+            <span class="time-value">{{ formatTime(selectedRecord.created_at) }}</span>
+          </div>
+        </div>
 
         <!-- Tab页签 -->
         <el-tabs v-model="activeTab" class="detail-tabs" type="card">
@@ -315,27 +325,16 @@
           <el-tab-pane label="技术详情" name="technical">
             <div class="technical-tab">
               <div class="json-actions">
-                <el-button size="small" @click="expandAllJson">
-                  <el-icon><Plus /></el-icon>
-                  全部展开
-                </el-button>
-                <el-button size="small" @click="collapseAllJson">
-                  <el-icon><Minus /></el-icon>
-                  全部收起
-                </el-button>
-                <el-button type="primary" size="small" @click="copyJson">
+                <el-button size="small" @click="copyJson">
                   <el-icon><DocumentCopy /></el-icon>
                   复制JSON
                 </el-button>
               </div>
-              <div class="json-viewer">
-                <JsonNode
-                  v-if="parsedJson"
-                  :data="parsedJson"
-                  :key="jsonKey"
-                  :expanded="false"
-                  :level="0"
-                />
+              <div class="json-simple-display">
+                <pre v-if="selectedRecord && selectedRecord.raw_json" class="json-content">{{ formatRawJson(selectedRecord.raw_json) }}</pre>
+                <div v-else class="json-empty">
+                  <p>请选择一条历史记录查看JSON数据</p>
+                </div>
               </div>
             </div>
           </el-tab-pane>
@@ -349,42 +348,26 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Upload, Refresh, View, Document, Picture, Plus, Minus, DocumentCopy,
+  Upload, Refresh, View, Document, Picture, DocumentCopy,
   Search, Download
 } from '@element-plus/icons-vue'
-import JsonNode from './JsonNode.vue'
 
 export default {
   name: 'OcrRecordList',
-  components: {
-    JsonNode
-  },
   setup() {
-    const uploadRef = ref(null)
+    const fileInput = ref(null)
     const records = ref([])
     const isLoading = ref(false)
     const detailVisible = ref(false)
     const selectedRecord = ref(null)
-    const jsonKey = ref(0)
     const searchKeyword = ref('')
-    const activeCollapse = ref([])
-    const activeTab = ref('image')
+    const activeTab = ref('content')
     const statusFilter = ref('')
     const dateRange = ref([])
     const currentPage = ref(1)
     const pageSize = ref(10)
-    const uploadUrl = '/api/solve'
 
-    const parsedJson = computed(() => {
-      if (!selectedRecord.value?.raw_json) return null
-      try {
-        return JSON.parse(selectedRecord.value.raw_json)
-      } catch (e) {
-        console.error('JSON解析失败:', e)
-        return { error: 'Invalid JSON', raw: selectedRecord.value.raw_json }
-      }
-    })
-
+  
     // 计算属性
     const filteredRecords = computed(() => {
       if (!searchKeyword.value) return records.value
@@ -439,14 +422,28 @@ export default {
       fetchRecords()
     }
 
-    // 上传前检查
-    const beforeUpload = (file) => {
+    // 触发文件上传
+    const triggerUpload = () => {
+      fileInput.value?.click()
+    }
+
+    // 处理文件选择
+    const handleFileChange = async (event) => {
+      const file = event.target.files[0]
+      if (!file) return
+
+      // 验证文件类型
       const isImage = file.type.startsWith('image/')
       if (!isImage) {
         ElMessage.error('只能上传图片文件!')
-        return false
+        return
       }
-      return true
+
+      // 调用自定义上传方法
+      await customUpload({ file })
+
+      // 清空input值，允许重复选择同一文件
+      event.target.value = ''
     }
 
     // 自定义上传
@@ -465,7 +462,7 @@ export default {
         const result = await response.json()
 
         if (result.success) {
-          ElMessage.success('OCR识别完成!')
+          ElMessage.success('题目识别完成!')
           // 刷新记录列表
           await fetchRecords()
         } else {
@@ -487,13 +484,12 @@ export default {
     // 上传失败
     const handleError = (error) => {
       console.error('上传失败:', error)
-      ElMessage.error('上传失败')
+      ElMessage.error('上传失败，请检查网络连接')
     }
 
     // 显示详情
     const showDetails = (record) => {
       selectedRecord.value = record
-      jsonKey.value += 1 // 强制重新渲染JSON
       detailVisible.value = true
     }
 
@@ -529,28 +525,7 @@ export default {
       return 'danger'
     }
 
-    // 展开全部JSON
-    const expandAllJson = () => {
-      const nodes = document.querySelectorAll('.json-node .toggle')
-      nodes.forEach(node => {
-        const content = node.closest('.json-node').querySelector('.node-content')
-        if (content && content.style.display === 'none') {
-          node.click()
-        }
-      })
-    }
-
-    // 收起全部JSON
-    const collapseAllJson = () => {
-      const nodes = document.querySelectorAll('.json-node .toggle')
-      nodes.forEach(node => {
-        const content = node.closest('.json-node').querySelector('.node-content')
-        if (content && content.style.display !== 'none') {
-          node.click()
-        }
-      })
-    }
-
+    
     // 获取图片URL
     const getImageUrl = (filePath) => {
       if (!filePath) return ''
@@ -595,10 +570,29 @@ export default {
       }
     }
 
-    // 复制JSON
+    // 格式化原始JSON
+    const formatRawJson = (rawJson) => {
+      if (!rawJson) return ''
+
+      // 如果是对象，直接格式化
+      if (typeof rawJson === 'object') {
+        return JSON.stringify(rawJson, null, 2)
+      }
+
+      // 如果是字符串，尝试解析后再格式化
+      try {
+        const parsed = JSON.parse(rawJson)
+        return JSON.stringify(parsed, null, 2)
+      } catch (e) {
+        // 解析失败，直接返回原始字符串
+        return rawJson
+      }
+    }
+
+  // 复制JSON
     const copyJson = async () => {
       try {
-        const jsonString = JSON.stringify(parsedJson.value, null, 2)
+        const jsonString = formatRawJson(selectedRecord.value?.raw_json)
         await navigator.clipboard.writeText(jsonString)
         ElMessage.success('JSON已复制到剪贴板')
       } catch (err) {
@@ -681,27 +675,64 @@ export default {
       ElMessage.success('数据导出成功')
     }
 
+    // 剪贴板粘贴功能
+    const pasteFromClipboard = async () => {
+      try {
+        // 读取剪贴板内容
+        const clipboardItems = await navigator.clipboard.read()
+
+        for (const clipboardItem of clipboardItems) {
+          for (const type of clipboardItem.types) {
+            if (type.startsWith('image/')) {
+              const blob = await clipboardItem.getType(type)
+              const file = new File([blob], `clipboard_${Date.now()}.png`, { type })
+
+              // 直接调用上传处理
+              await customUpload({ file })
+              return
+            }
+          }
+        }
+
+        ElMessage.warning('剪贴板中没有找到图片')
+      } catch (err) {
+        console.error('读取剪贴板失败:', err)
+
+        // 备用方案：使用传统的paste事件
+        ElMessage.info('请使用 Ctrl+V 快捷键粘贴图片')
+      }
+    }
+
+    // 全局键盘事件监听
+    const setupKeyboardShortcuts = () => {
+      document.addEventListener('keydown', async (e) => {
+        // Ctrl+V 粘贴
+        if (e.ctrlKey && e.key === 'v') {
+          e.preventDefault()
+          await pasteFromClipboard()
+        }
+      })
+    }
+
     onMounted(() => {
       // 页面加载时获取记录
       fetchRecords()
+      // 设置键盘快捷键
+      setupKeyboardShortcuts()
     })
 
     return {
-      uploadRef,
+      fileInput,
       records,
       isLoading,
       detailVisible,
       selectedRecord,
-      parsedJson,
-      jsonKey,
       searchKeyword,
-      activeCollapse,
       activeTab,
       statusFilter,
       dateRange,
       currentPage,
       pageSize,
-      uploadUrl,
       // 计算属性
       filteredRecords,
       averageConfidence,
@@ -709,7 +740,6 @@ export default {
       // 方法
       refreshRecords,
       fetchRecords,
-      beforeUpload,
       customUpload,
       handleSuccess,
       handleError,
@@ -717,8 +747,7 @@ export default {
       getPreviewText,
       formatTime,
       getConfidenceType,
-      expandAllJson,
-      collapseAllJson,
+      formatRawJson,
       copyJson,
       copyText,
       downloadText,
@@ -734,14 +763,15 @@ export default {
       viewOriginalImage,
       handleUploadSuccess: handleSuccess,
       handleUploadError: handleError,
+      pasteFromClipboard,
+      triggerUpload,
+      handleFileChange,
       // 图标
       Upload,
       Refresh,
       View,
       Document,
       Picture,
-      Plus,
-      Minus,
       DocumentCopy,
       Search,
       Download
@@ -852,53 +882,157 @@ export default {
 }
 
 
-/* 详情抽屉 */
+/* 详情抽屉 - 紧凑优化设计 */
 .detail-drawer {
-  background: #f5f5f5 !important;
+  background: linear-gradient(135deg, #fafbfc 0%, #f6f8fb 100%) !important;
 }
 
 .detail-drawer .el-drawer__body {
-  padding: 20px;
+  padding: 0px 16px 16px 16px;
+  background: transparent;
+}
+
+/* 自定义抽屉标题 */
+.drawer-header {
+  padding: 12px 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  margin: -16px -16px 0 -16px;
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.header-icon {
+  font-size: 20px;
+  opacity: 0.8;
+}
+
+.header-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1e293b;
+  letter-spacing: -0.01em;
+}
+
+.header-subtitle {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+  margin-left: 30px;
 }
 
 .detail-content {
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0px;
 }
 
-/* 基本信息卡片 */
-.basic-info-card {
-  margin-bottom: 20px;
-}
-
-.basic-info-card .card-header {
+/* 基本信息条 - 一行紧凑设计 */
+.basic-info-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
+  border: 1px solid rgba(59, 130, 246, 0.08);
+  border-radius: 6px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s ease;
 }
 
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
+.basic-info-bar:hover {
+  border-color: rgba(59, 130, 246, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .filename-value {
-  color: #606266;
-  font-size: 14px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Tab页签 */
+.time-value {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Tab页签 - 紧凑优化设计 */
 .detail-tabs {
   flex: 1;
   display: flex;
   flex-direction: column;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.detail-tabs .el-tabs__header {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  margin: 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  padding: 0 16px;
+}
+
+.detail-tabs .el-tabs__nav-wrap {
+  padding: 8px 0;
+}
+
+.detail-tabs .el-tabs__item {
+  border-radius: 8px 8px 0 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-weight: 500;
+  padding: 8px 16px;
+  margin-right: 6px;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.detail-tabs .el-tabs__item:hover {
+  background: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+}
+
+.detail-tabs .el-tabs__item.is-active {
+  background: white;
+  color: #3b82f6;
+  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .detail-tabs .el-tabs__content {
   flex: 1;
+  padding: 16px;
+  background: white;
 }
 
 .detail-tabs .el-tab-pane {
@@ -922,43 +1056,93 @@ export default {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #EBEEF5;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .section-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1e293b;
+  letter-spacing: -0.01em;
 }
 
 .section-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* 左右分栏 */
+.section-actions .el-button {
+  border-radius: 6px;
+  font-weight: 500;
+  padding: 6px 12px;
+  font-size: 13px;
+  transition: all 0.3s ease;
+}
+
+.section-actions .el-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+}
+
+/* 左右分栏 - 大幅增加内容空间 */
 .image-col,
 .text-col {
-  height: calc(100vh - 200px);
+  height: calc(100vh - 120px);
 }
 
-/* 图片容器 */
+.image-col {
+  padding-right: 8px;
+}
+
+.text-col {
+  padding-left: 8px;
+}
+
+/* 图片容器 - 紧凑优化设计 */
 .image-container {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   background: white;
-  border: 1px solid #E4E7ED;
-  border-radius: 4px;
-  padding: 16px;
+  border: 2px dashed rgba(59, 130, 246, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.image-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle at center, rgba(59, 130, 246, 0.02) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.image-container:hover {
+  border-color: rgba(59, 130, 246, 0.3);
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
 }
 
 .image-container .detail-image {
   max-width: 100%;
   max-height: 100%;
-  border-radius: 4px;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.image-container .detail-image:hover {
+  transform: scale(1.01);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
 }
 
 .no-data {
@@ -967,27 +1151,53 @@ export default {
   align-items: center;
   justify-content: center;
   background: white;
-  border: 1px solid #E4E7ED;
-  border-radius: 4px;
+  border: 2px dashed rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  padding: 20px;
 }
 
-/* 文本显示 */
+/* 文本显示 - 紧凑优化设计 */
 .text-display {
   flex: 1;
-  background: #F5F7FA;
-  border: 1px solid #E4E7ED;
-  border-radius: 4px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 2px solid rgba(59, 130, 246, 0.08);
+  border-radius: 12px;
   padding: 16px;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 12px;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-size: 13px;
   line-height: 1.6;
-  color: #303133;
+  color: #334155;
   white-space: pre-wrap;
   word-wrap: break-word;
   overflow-y: auto;
+  position: relative;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s ease;
 }
 
-/* 技术详情tab */
+.text-display:hover {
+  border-color: rgba(59, 130, 246, 0.2);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.04);
+}
+
+.text-display::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 100%;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-radius: 2px 0 0 2px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.text-display:hover::before {
+  opacity: 1;
+}
+
+/* 技术详情tab - 紧凑优化设计 */
 .technical-tab {
   height: 100%;
   display: flex;
@@ -995,43 +1205,299 @@ export default {
 }
 
 .json-actions {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.json-viewer {
-  flex: 1;
-  background: #2D3748;
-  color: #E2E8F0;
+.json-actions .el-button {
   border-radius: 4px;
-  padding: 12px;
-  overflow-y: auto;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 8px;
+  font-size: 11px;
+  transition: all 0.3s ease;
 }
 
-/* 错误状态 */
+.json-actions .el-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+}
+
+/* 简单JSON显示样式 */
+.json-simple-display {
+  flex: 1;
+  background: #1e293b;
+  border-radius: 8px;
+  padding: 16px;
+  overflow: auto;
+  max-height: 500px;
+}
+
+.json-content {
+  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  margin: 0;
+}
+
+.json-empty {
+  text-align: center;
+  padding: 40px;
+  color: #9ca3af;
+}
+
+/* 错误状态 - 现代化设计 */
 .image-error {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 200px;
-  background: #F5F7FA;
-  border-radius: 4px;
-  color: #909399;
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border: 2px dashed rgba(239, 68, 68, 0.2);
+  border-radius: 16px;
+  color: #dc2626;
+  padding: 24px;
+  transition: all 0.3s ease;
+}
+
+.image-error:hover {
+  border-color: rgba(239, 68, 68, 0.3);
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
 }
 
 .error-icon {
-  font-size: 24px;
-  margin-bottom: 8px;
+  font-size: 32px;
+  margin-bottom: 12px;
+  opacity: 0.8;
 }
 
-/* 响应式设计 */
+.image-error p {
+  font-weight: 500;
+  margin: 8px 0;
+  font-size: 16px;
+}
+
+.image-error small {
+  color: #ef4444;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+/* 整体布局优化 */
+.ocr-management {
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  min-height: 100vh;
+}
+
+/* 统计卡片 - 紧凑优化设计 */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.stat-content {
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #3b82f6;
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* 主卡片 - 现代化设计 */
+.main-card {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+/* 筛选栏 - 紧凑优化设计 */
+.filter-bar {
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.filter-bar .el-input__wrapper {
+  border-radius: 6px;
+  border: 1px solid rgba(59, 130, 246, 0.1);
+  transition: all 0.3s ease;
+}
+
+.filter-bar .el-input__wrapper:hover {
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.filter-bar .el-input__wrapper.is-focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+/* 表格容器 - 紧凑优化设计 */
+.table-container {
+  padding: 20px;
+}
+
+.table-container .el-table {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.03);
+}
+
+.table-container .el-table__header {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+}
+
+.table-container .el-table th {
+  background: transparent;
+  border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+  color: #334155;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 12px 8px;
+}
+
+.table-container .el-table td {
+  padding: 10px 8px;
+}
+
+.table-container .el-table tr:hover > td {
+  background: rgba(59, 130, 246, 0.04);
+}
+
+/* 分页容器 - 紧凑优化设计 */
+.pagination-container {
+  padding: 16px 20px;
+  text-align: right;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+}
+
+/* 页面头部 - 紧凑优化设计 */
+.page-header {
+  background: white;
+  padding: 16px 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  margin-bottom: 16px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1e293b;
+  letter-spacing: -0.01em;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.header-actions .el-button {
+  border-radius: 6px;
+  font-weight: 500;
+  padding: 8px 16px;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.header-actions .el-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
+}
+
+/* 响应式设计 - 现代化优化 */
 @media (max-width: 768px) {
+  .ocr-management {
+    padding: 16px;
+  }
+
   .stats-row {
     grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .stat-content {
+    padding: 20px;
+  }
+
+  .stat-value {
+    font-size: 28px;
+  }
+
+  .page-header {
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .page-title {
+    font-size: 20px;
+  }
+
+  .header-actions {
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .header-actions .el-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .filter-bar {
+    padding: 20px;
   }
 
   .filter-bar .el-row {
@@ -1039,8 +1505,74 @@ export default {
     gap: 12px;
   }
 
+  .filter-bar .el-col {
+    width: 100% !important;
+  }
+
+  .table-container {
+    padding: 20px;
+  }
+
+  .pagination-container {
+    padding: 20px;
+    text-align: center;
+  }
+
   .detail-drawer {
     width: 100% !important;
+  }
+
+  .detail-drawer .el-drawer__body {
+    padding: 8px 12px 12px 12px;
+  }
+
+  .drawer-header {
+    padding: 12px 16px;
+    margin: -12px -12px 0 -12px;
+  }
+
+  .header-content {
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+
+  .header-icon {
+    font-size: 16px;
+  }
+
+  .header-title {
+    font-size: 16px;
+  }
+
+  .header-subtitle {
+    font-size: 11px;
+    margin-left: 24px;
+  }
+
+  .detail-content {
+    gap: 16px;
+  }
+
+  .basic-info-bar {
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .info-item {
+    gap: 4px;
+  }
+
+  .info-label {
+    font-size: 11px;
+  }
+
+  .filename-value {
+    font-size: 11px;
+    max-width: 120px;
+  }
+
+  .time-value {
+    font-size: 11px;
   }
 
   .content-tab .el-row {
@@ -1049,21 +1581,104 @@ export default {
 
   .content-tab .el-col {
     width: 100% !important;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
 
   .image-col,
   .text-col {
-    height: 300px;
+    height: 400px;
+    padding: 0 !important;
+  }
+
+  .section-header {
+    padding: 12px 16px;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 14px;
   }
 
   .section-actions {
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .section-actions .el-button {
+    font-size: 12px;
+    padding: 6px 12px;
   }
 
   .json-actions {
     flex-wrap: wrap;
+    padding: 12px 16px;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .json-actions .el-button {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+
+  .json-viewer {
+    padding: 16px;
+    font-size: 12px;
+  }
+
+  .text-display {
+    padding: 16px;
+    font-size: 13px;
+  }
+
+  .image-container {
+    padding: 16px;
+  }
+
+  .basic-info-card .card-header {
+    padding: 16px 20px;
+  }
+
+  .detail-tabs .el-tabs__header {
+    padding: 0 20px;
+  }
+
+  .detail-tabs .el-tabs__content {
+    padding: 20px;
+  }
+
+  .detail-tabs .el-tabs__item {
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ocr-management {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 24px;
+  }
+
+  .page-header {
+    padding: 16px;
+  }
+
+  .page-title {
+    font-size: 18px;
+  }
+
+  .filter-bar,
+  .table-container,
+  .pagination-container {
+    padding: 16px;
+  }
+
+  .image-col,
+  .text-col {
+    height: 350px;
   }
 }
 </style>
