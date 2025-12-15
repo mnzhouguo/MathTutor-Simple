@@ -8,6 +8,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 from flask import Flask
 from flask_cors import CORS
 from controllers.ocr_controller import OcrController
+from controllers.knowledge_controller import KnowledgeController
 
 
 def create_app():
@@ -20,8 +21,18 @@ def create_app():
     # 配置CORS
     CORS(app)
 
+    # 配置安全策略头，允许eval和其他必要的JavaScript功能
+    @app.after_request
+    def after_request(response):
+        # 设置宽松的内容安全策略
+        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'"
+        # 设置其他安全策略头
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+        return response
+
     # 加载配置
-    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config.py')
+    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'app_config.py')
     app.config.from_pyfile(config_path)
 
     # 确保上传目录存在
@@ -30,6 +41,7 @@ def create_app():
 
     # 初始化控制器
     ocr_controller = OcrController(app)
+    knowledge_controller = KnowledgeController(app)
 
     # 添加静态文件服务
     @app.route('/uploads/<path:filename>')
