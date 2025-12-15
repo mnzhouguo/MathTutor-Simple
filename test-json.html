@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON组件测试</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #e2e8f0;
+            margin: 0;
+            padding: 20px;
+        }
+        .test-container {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .json-tree-node {
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .json-tree-line {
+            display: flex;
+            align-items: center;
+            min-height: 20px;
+            white-space: nowrap;
+            position: relative;
+        }
+        .json-tree-toggle {
+            width: 16px;
+            height: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #60a5fa;
+            margin-right: 4px;
+            user-select: none;
+        }
+        .json-tree-spacer {
+            width: 20px;
+            display: inline-block;
+        }
+        .json-tree-node:not(.json-root) {
+            padding-left: 16px;
+        }
+        .json-tree-children {
+            position: relative;
+            margin-left: 8px;
+            border-left: 1px solid rgba(96, 165, 250, 0.1);
+        }
+        .json-tree-key {
+            color: #60a5fa;
+            font-weight: 500;
+            margin-right: 6px;
+        }
+        .json-tree-bracket {
+            color: #a78bfa;
+            font-weight: 500;
+        }
+        .json-tree-info {
+            color: #9ca3af;
+            font-style: italic;
+            font-size: 11px;
+            margin: 0 4px;
+        }
+        .json-tree-string {
+            color: #86efac;
+        }
+        .json-tree-number {
+            color: #fbbf24;
+        }
+        .json-tree-boolean {
+            color: #f87171;
+        }
+        .json-tree-null {
+            color: #9ca3af;
+            font-style: italic;
+        }
+        .json-tree-close {
+            margin-left: -4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="test-container">
+            <h2>JSON Tree 组件测试</h2>
+            <div class="json-tree-node json-root">
+                <json-node :data="testData" :level="0" :expanded="true"></json-node>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, defineComponent, ref, computed } = Vue;
+
+        const JsonNode = defineComponent({
+            name: 'JsonNode',
+            props: {
+                data: { required: true },
+                level: { type: Number, default: 0 },
+                expanded: { type: Boolean, default: true }
+            },
+            setup(props) {
+                const isExpanded = ref(props.expanded);
+
+                const isObject = computed(() => {
+                    return props.data !== null && typeof props.data === 'object' && !Array.isArray(props.data);
+                });
+
+                const isArray = computed(() => {
+                    return Array.isArray(props.data);
+                });
+
+                const hasChildren = computed(() => {
+                    if (isObject.value) {
+                        return Object.keys(props.data).length > 0;
+                    }
+                    if (isArray.value) {
+                        return props.data.length > 0;
+                    }
+                    return false;
+                });
+
+                const toggle = () => {
+                    if (hasChildren.value) {
+                        isExpanded.value = !isExpanded.value;
+                    }
+                };
+
+                const formatValue = (value) => {
+                    if (value === null) return 'null';
+                    if (value === undefined) return 'undefined';
+                    if (typeof value === 'string') return `"${value}"`;
+                    if (typeof value === 'number') return value.toString();
+                    if (typeof value === 'boolean') return value.toString();
+                    return JSON.stringify(value);
+                };
+
+                const getValueClass = (value) => {
+                    if (value === null || value === undefined) return 'json-tree-null';
+                    if (typeof value === 'string') return 'json-tree-string';
+                    if (typeof value === 'number') return 'json-tree-number';
+                    if (typeof value === 'boolean') return 'json-tree-boolean';
+                    return 'json-tree-string';
+                };
+
+                return {
+                    isExpanded,
+                    isObject,
+                    isArray,
+                    hasChildren,
+                    toggle,
+                    formatValue,
+                    getValueClass
+                };
+            },
+            template: `
+                <!-- 对象类型 -->
+                <template v-if="isObject && !isArray">
+                    <div class="json-tree-line">
+                        <span v-if="hasChildren" class="json-tree-toggle" @click="toggle">
+                            {{ isExpanded ? '▼' : '▶' }}
+                        </span>
+                        <span v-else class="json-tree-spacer"></span>
+                        <span class="json-tree-bracket">{</span>
+                        <span v-if="!isExpanded && hasChildren" class="json-tree-info">
+                            {{ Object.keys(data).length }} keys
+                        </span>
+                        <span v-if="!isExpanded && hasChildren" class="json-tree-bracket">}</span>
+                    </div>
+                    <div v-if="isExpanded && hasChildren" class="json-tree-children">
+                        <template v-for="(value, key) in data" :key="key">
+                            <json-node :data="value" :key-prop="key" :level="level + 1" :expanded="level < 1"></json-node>
+                        </template>
+                        <div class="json-tree-line json-tree-close">
+                            <span class="json-tree-spacer"></span>
+                            <span class="json-tree-bracket">}</span>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- 数组类型 -->
+                <template v-else-if="isArray">
+                    <div class="json-tree-line">
+                        <span v-if="hasChildren" class="json-tree-toggle" @click="toggle">
+                            {{ isExpanded ? '▼' : '▶' }}
+                        </span>
+                        <span v-else class="json-tree-spacer"></span>
+                        <span class="json-tree-bracket">[</span>
+                        <span v-if="!isExpanded && hasChildren" class="json-tree-info">
+                            {{ data.length }} items
+                        </span>
+                        <span v-if="!isExpanded && hasChildren" class="json-tree-bracket">]</span>
+                    </div>
+                    <div v-if="isExpanded && hasChildren" class="json-tree-children">
+                        <template v-for="(item, index) in data" :key="index">
+                            <json-node :data="item" :key-prop="index" :level="level + 1" :expanded="level < 1"></json-node>
+                        </template>
+                        <div class="json-tree-line json-tree-close">
+                            <span class="json-tree-spacer"></span>
+                            <span class="json-tree-bracket">]</span>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- 基础类型 -->
+                <template v-else>
+                    <div class="json-tree-line">
+                        <span class="json-tree-spacer"></span>
+                        <span v-if="$attrs.keyProp !== undefined" class="json-tree-key">
+                            "{{ $attrs.keyProp }}":
+                        </span>
+                        <span :class="getValueClass(data)">{{ formatValue(data) }}</span>
+                    </div>
+                </template>
+            `
+        });
+
+        createApp({
+            components: {
+                JsonNode
+            },
+            setup() {
+                const testData = ref({
+                    "qus_result_num": 1,
+                    "qus_result": [{
+                        "qus_type": "2",
+                        "qus_probability": 0.350497216,
+                        "test_array": [1, 2, 3, {"nested": "value"}],
+                        "test_string": "这是一个测试字符串",
+                        "test_number": 42,
+                        "test_boolean": true,
+                        "test_null": null
+                    }]
+                });
+
+                return {
+                    testData
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

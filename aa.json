@@ -1,0 +1,350 @@
+{
+    "qus_result_num": 1,
+    "qus_result": [
+        {
+            "qus_type": "2",
+            "qus_location": {
+                "points": [
+                    {
+                        "x": 14,
+                        "y": 8
+                    },
+                    {
+                        "x": 613,
+                        "y": 8
+                    },
+                    {
+                        "x": 612,
+                        "y": 281
+                    },
+                    {
+                        "x": 14,
+                        "y": 281
+                    }
+                ]
+            },
+            "qus_element": [
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 25,
+                                "y": 12
+                            },
+                            {
+                                "x": 597,
+                                "y": 12
+                            },
+                            {
+                                "x": 596,
+                                "y": 109
+                            },
+                            {
+                                "x": 25,
+                                "y": 108
+                            }
+                        ]
+                    },
+                    "elem_word": [
+                        {
+                            "word_location": {
+                                "top": 16,
+                                "left": 28,
+                                "width": 560,
+                                "height": 16
+                            },
+                            "word": "25.(10分)如图,数轴上点A表示的数为a,点B表示的数为b.满足 |a+5|+(b-8)^2=0 ,机器人",
+                            "word_type": "print"
+                        },
+                        {
+                            "word_location": {
+                                "top": 45,
+                                "left": 29,
+                                "width": 561,
+                                "height": 16
+                            },
+                            "word": "M从点A出发,以每秒4个单位长度的速度向右运动,1秒后,机器人N从点B出发,以每",
+                            "word_type": "print"
+                        },
+                        {
+                            "word_location": {
+                                "top": 66,
+                                "left": 29,
+                                "width": 558,
+                                "height": 15
+                            },
+                            "word": "秒2个单位长度的速度向左运动.根据机器人程序设定,机器人 M遇到机器人N后立即降速,",
+                            "word_type": "print"
+                        },
+                        {
+                            "word_location": {
+                                "top": 85,
+                                "left": 29,
+                                "width": 515,
+                                "height": 15
+                            },
+                            "word": "以原速的一半返回,与此同时,机器人N以原速折返.设机器人 M运动时间为t秒.",
+                            "word_type": "print"
+                        }
+                    ],
+                    "elem_type": "0",
+                    "elem_probability": 0.5788356662
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 36,
+                                "y": 104
+                            },
+                            {
+                                "x": 260,
+                                "y": 104
+                            },
+                            {
+                                "x": 260,
+                                "y": 122
+                            },
+                            {
+                                "x": 35,
+                                "y": 122
+                            }
+                        ]
+                    },
+                    "elem_word": [
+                        {
+                            "word_location": {
+                                "top": 105,
+                                "left": 36,
+                                "width": 219,
+                                "height": 16
+                            },
+                            "word": "(1)点A与点B之间的距离是_:",
+                            "word_type": "print"
+                        }
+                    ],
+                    "elem_type": "0",
+                    "elem_probability": 0.2874371707
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 218,
+                                "y": 107
+                            },
+                            {
+                                "x": 253,
+                                "y": 106
+                            },
+                            {
+                                "x": 253,
+                                "y": 120
+                            },
+                            {
+                                "x": 218,
+                                "y": 120
+                            }
+                        ]
+                    },
+                    "elem_word": [],
+                    "elem_type": "2",
+                    "elem_probability": 0.8699632287
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 36,
+                                "y": 124
+                            },
+                            {
+                                "x": 423,
+                                "y": 122
+                            },
+                            {
+                                "x": 423,
+                                "y": 141
+                            },
+                            {
+                                "x": 37,
+                                "y": 142
+                            }
+                        ]
+                    },
+                    "elem_word": [
+                        {
+                            "word_location": {
+                                "top": 124,
+                                "left": 36,
+                                "width": 384,
+                                "height": 15
+                            },
+                            "word": "(2)求两个机器人 M、 N相遇的时间t及相遇点P所表示的数:",
+                            "word_type": "print"
+                        }
+                    ],
+                    "elem_type": "0",
+                    "elem_probability": 0.9413579106
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 28,
+                                "y": 139
+                            },
+                            {
+                                "x": 595,
+                                "y": 140
+                            },
+                            {
+                                "x": 595,
+                                "y": 205
+                            },
+                            {
+                                "x": 28,
+                                "y": 206
+                            }
+                        ]
+                    },
+                    "elem_word": [
+                        {
+                            "word_location": {
+                                "top": 144,
+                                "left": 36,
+                                "width": 553,
+                                "height": 15
+                            },
+                            "word": "(3)两个机器人在相遇点P折返后,是否存在某一时刻,使得机器人M到点A的距离与机",
+                            "word_type": "print"
+                        },
+                        {
+                            "word_location": {
+                                "top": 163,
+                                "left": 30,
+                                "width": 559,
+                                "height": 15
+                            },
+                            "word": "器人N到点B的距离之和为10?若存在,求出此时 t的值及机器人N所在位置表示的数:",
+                            "word_type": "print"
+                        },
+                        {
+                            "word_location": {
+                                "top": 183,
+                                "left": 30,
+                                "width": 146,
+                                "height": 15
+                            },
+                            "word": "若不存在,请说明理由.",
+                            "word_type": "print"
+                        }
+                    ],
+                    "elem_type": "0",
+                    "elem_probability": 0.9499414563
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 37,
+                                "y": 205
+                            },
+                            {
+                                "x": 92,
+                                "y": 205
+                            },
+                            {
+                                "x": 92,
+                                "y": 268
+                            },
+                            {
+                                "x": 37,
+                                "y": 268
+                            }
+                        ]
+                    },
+                    "elem_word": [],
+                    "elem_type": "4",
+                    "elem_probability": 0.1710544378
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 275,
+                                "y": 204
+                            },
+                            {
+                                "x": 375,
+                                "y": 204
+                            },
+                            {
+                                "x": 376,
+                                "y": 264
+                            },
+                            {
+                                "x": 277,
+                                "y": 265
+                            }
+                        ]
+                    },
+                    "elem_word": [],
+                    "elem_type": "2",
+                    "elem_probability": 0.1834349334
+                },
+                {
+                    "elem_location": {
+                        "points": [
+                            {
+                                "x": 277,
+                                "y": 206
+                            },
+                            {
+                                "x": 313,
+                                "y": 206
+                            },
+                            {
+                                "x": 313,
+                                "y": 260
+                            },
+                            {
+                                "x": 279,
+                                "y": 260
+                            }
+                        ]
+                    },
+                    "elem_word": [],
+                    "elem_type": "4",
+                    "elem_probability": 0.4572273791
+                }
+            ],
+            "qus_probability": 0.350497216
+        }
+    ],
+    "qus_figure": [
+        {
+            "fig_location": {
+                "points": [
+                    {
+                        "x": 14,
+                        "y": 8
+                    },
+                    {
+                        "x": 613,
+                        "y": 8
+                    },
+                    {
+                        "x": 612,
+                        "y": 281
+                    },
+                    {
+                        "x": 14,
+                        "y": 281
+                    }
+                ]
+            }
+        }
+    ],
+    "log_id": "1998917112597505904"
+}

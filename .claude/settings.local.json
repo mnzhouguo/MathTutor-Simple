@@ -1,25 +1,27 @@
 {
   "permissions": {
     "allow": [
-      "Bash(mkdir:*)",
+      "Bash(chcp:*)",
+      "Bash(echo:*)",
       "Bash(python:*)",
-      "Bash(python3:*)",
-      "Bash(py:*)",
-      "Bash(/c/Users/mnzho/AppData/Local/Microsoft/WindowsApps/python3.exe:*)",
+      "Bash(pip install:*)",
+      "Bash(set PYTHONPATH=.:*)",
+      "Bash(npm run dev:*)",
       "Bash(npm install:*)",
-      "Bash(npm run dev)",
+      "Bash(py:*)",
       "Bash(where:*)",
-      "Bash(D:\\anaconda3\\python.exe:*)",
-      "Bash(\"D:/anaconda3/python.exe\" app.py)",
-      "Bash(\"D:/anaconda3/python.exe\":*)",
-      "Bash(\"D:/anaconda3/python.exe\" -m pip install:*)",
-      "Bash(ls:*)",
+      "Bash(D:/anaconda3/python.exe:*)",
       "Bash(curl:*)",
-      "Bash(npm cache clean:*)",
-      "Bash(powershell \"Remove-Item -Recurse -Force node_modules\")",
-      "Bash(cat:*)",
+      "Bash(start:*)",
+      "Bash(node:*)",
+      "Bash(python3:*)",
+      "Bash(D:\\anaconda3\\python.exe:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
       "Bash(git add:*)",
-      "Bash(find:*)"
+      "Bash(git rm:*)",
+      "Bash(git commit:*)",
+      "Bash(git init:*)"
     ]
   }
 }
